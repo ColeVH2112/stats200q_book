@@ -1,0 +1,342 @@
+---
+title: "Bayesian Hypothesis Testing and the Bayes Factor"
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+#| echo: false
+library(tidyverse)
+x      <- read_csv("data/nyc_collisions.csv")$count
+n      <- length(x)
+x.bar  <- mean(x)
+sum.x  <- sum(x)
+```
+
+The previous two chapters tested $H_0:\lambda = \lambda_0$ from a
+frequentist standpoint. The likelihood-ratio test and its generalization
+both ask the same question (how surprising is the data if $H_0$ is true?)
+and answer it with a $p$-value, a tail probability computed under the
+null. A Bayesian asks a sharper, and arguably more natural, question:
+given the data we actually observed, how do the two hypotheses compare
+against each other? That comparison is the **Bayes factor**, and it
+turns out to depend on the data only through the marginal likelihood of
+each hypothesis, the same conjugate Gamma–Poisson integral we met when
+we first built a posterior in the estimation chapters.
+
+We test the same hypothesis as before, framed now as a two-sided
+comparison of a sharp null against a diffuse alternative, $$
+H_0:\lambda = \lambda_0, \qquad H_A:\lambda \neq \lambda_0,
+$$ with $\lambda_0 = 602$ collisions per day. Under $H_0$ the rate is
+pinned to a single number; under $H_A$ the rate is unknown and carries a
+prior. The whole apparatus reduces to weighing the probability of the
+data under each of these two stories.
+
+## Posterior odds and the Bayes factor
+
+The Bayesian comparison of two hypotheses begins from Bayes' theorem
+applied to the hypotheses themselves. Writing $\mathbb{P}(H_A)$ and
+$\mathbb{P}(H_0)$ for the prior probabilities we attach to the two
+hypotheses before seeing data, the posterior odds in favor of $H_A$
+factor cleanly: $$
+\underbrace{\frac{\mathbb{P}(H_A \mid x)}{\mathbb{P}(H_0 \mid x)}}_{\text{posterior odds}}
+=
+\underbrace{\frac{\mathbb{P}(H_A)}{\mathbb{P}(H_0)}}_{\text{prior odds}}
+\cdot
+\underbrace{\frac{p(x \mid H_A)}{p(x \mid H_0)}}_{\text{Bayes factor}} .
+$$
+
+The middle factor is just the prior odds we walk in with; the data enter
+only through the last factor, the ratio of marginal likelihoods. That
+ratio is what does all the work, and it gets its own name.
+
+::: {#def-bayes-factor}
+## Bayes factor
+
+The **Bayes factor** in favor of $H_A$ over $H_0$ is the ratio of the
+marginal likelihoods of the data under the two hypotheses, $$
+\mathrm{BF}_{A0} = \frac{p(x \mid H_A)}{p(x \mid H_0)} ,
+$$ so that the posterior odds equal the prior odds times the Bayes
+factor, $$
+\frac{\mathbb{P}(H_A \mid x)}{\mathbb{P}(H_0 \mid x)}
+= \frac{\mathbb{P}(H_A)}{\mathbb{P}(H_0)} \cdot \mathrm{BF}_{A0}.
+$$
+:::
+
+The Bayes factor is the amount by which the data move the odds: it is
+the multiplicative update from prior odds to posterior odds. If we hold
+no prior preference between the two hypotheses
+($\mathbb{P}(H_A) = \mathbb{P}(H_0)$), the posterior odds equal the
+Bayes factor, so the Bayes factor alone summarizes the evidence the data
+carry. Unlike a $p$-value it does not privilege the null: it puts the
+two hypotheses on the same footing and lets the data adjudicate.
+
+## The marginal likelihood under each hypothesis
+
+Under the sharp null $H_0:\lambda = \lambda_0$ the rate is a known
+constant, so the marginal likelihood is simply the Poisson likelihood
+evaluated at $\lambda_0$, $$
+p(x \mid H_0) = \prod_{i=1}^n \frac{\lambda_0^{x_i} e^{-\lambda_0}}{x_i!}
+= \frac{\lambda_0^{\sum x_i} e^{-n\lambda_0}}{\prod_i x_i!}.
+$$ There is nothing to integrate: under $H_0$ there is no free
+parameter.
+
+Under the alternative $H_A$ the rate is unknown, so we equip it with the
+book's standard Gamma prior,
+$f(\lambda) = \tfrac{\beta^{\alpha}}{\Gamma(\alpha)} \lambda^{\alpha-1}
+e^{-\beta\lambda}$ (recall that $\beta$ here is the Gamma **rate**, the
+one deliberate notational departure cataloged in the [appendix on
+notational deviations](99-appendix-deviations.qmd)). The marginal
+likelihood under $H_A$ is then the likelihood averaged over that prior,
+i.e. the same integral that produced the conjugate posterior in the
+estimation chapters: $$
+p(x \mid H_A) = \int_0^\infty
+\left( \prod_{i=1}^n \frac{\lambda^{x_i} e^{-\lambda}}{x_i!} \right)
+\cdot \frac{\beta^{\alpha}}{\Gamma(\alpha)} \lambda^{\alpha-1} e^{-\beta\lambda}\, d\lambda .
+$$
+
+::: {.callout-tip collapse="true"}
+## Derivation of the marginal likelihood under $H_A$
+
+Pull every factor that does not depend on $\lambda$ out of the integral
+and collect the powers of $\lambda$ and the exponential: $$
+p(x \mid H_A)
+= \frac{\beta^{\alpha}}{\Gamma(\alpha) \prod_i x_i!}
+\int_0^\infty \lambda^{\alpha + \sum x_i - 1}\, e^{-(\beta + n)\lambda}\, d\lambda .
+$$ The integral is, up to its normalizing constant, the density of a
+$\text{Gamma}\!\big(\alpha + \sum x_i,\ \beta + n\big)$ random variable,
+exactly the posterior we derived in @def-posterior. A Gamma density with
+shape $a$ and rate $b$ integrates to $\Gamma(a)/b^{\,a}$, so $$
+\int_0^\infty \lambda^{\alpha + \sum x_i - 1}\, e^{-(\beta + n)\lambda}\, d\lambda
+= \frac{\Gamma\!\big(\alpha + \sum x_i\big)}{(\beta + n)^{\alpha + \sum x_i}} .
+$$
+:::
+
+Carrying out that integral gives the marginal likelihood under the
+alternative in closed form, $$
+p(x \mid H_A)
+= \frac{\beta^{\alpha}}{\Gamma(\alpha) \prod_i x_i!}
+\cdot \frac{\Gamma\!\big(\alpha + \sum x_i\big)}{(\beta + n)^{\alpha + \sum x_i}} .
+$$
+
+What this means: the alternative does not get to use the single
+best-fitting rate; it must *average* its likelihood over the whole
+prior. Wherever the prior places mass on rates that fit the data poorly,
+the average is dragged down. This built-in penalty for a vague
+alternative, the Bayesian version of Occam's razor, is the feature that
+makes the Bayes factor so sensitive to the prior, as we will see.
+
+## The Bayes factor in closed form
+
+Feeding both marginal likelihoods into @def-bayes-factor, the
+$\prod_i x_i!$ terms cancel: $$
+\mathrm{BF}_{A0}
+= \frac{p(x \mid H_A)}{p(x \mid H_0)}
+= \frac{\dfrac{\beta^{\alpha}}{\Gamma(\alpha) \prod_i x_i!}
+\cdot \dfrac{\Gamma(\alpha + \sum x_i)}{(\beta + n)^{\alpha + \sum x_i}}}
+{\dfrac{\lambda_0^{\sum x_i} e^{-n\lambda_0}}{\prod_i x_i!}} ,
+$$ which simplifies to $$
+\mathrm{BF}_{A0}
+= \frac{\beta^{\alpha}}{\Gamma(\alpha)}
+\cdot \frac{\Gamma\!\big(\alpha + \sum x_i\big)}{(\beta + n)^{\alpha + \sum x_i}}
+\cdot \frac{e^{\,n\lambda_0}}{\lambda_0^{\sum x_i}} .
+$$
+
+This is a product of enormous and tiny numbers. Because
+$\Gamma(\alpha + \sum x_i)$ with $\sum x_i = 477{,}732$ overflows any
+floating-point register, we never evaluate it directly. We work on the
+**log** scale with `lgamma`, the log-Gamma function, and report $$
+2\log \mathrm{BF}_{A0}
+= 2\Big[\alpha\log\beta - \log\Gamma(\alpha)
++ \log\Gamma\!\big(\alpha + \textstyle\sum x_i\big)
+- \big(\alpha + \textstyle\sum x_i\big)\log(\beta + n)
++ n\lambda_0 - \textstyle\sum x_i\,\log\lambda_0\Big].
+$$ The factor of $2$ is conventional: it puts the Bayes factor on the
+same scale as the Wilks statistic $2\log\Lambda$ of the previous
+chapter, which is the scale on which @kass1995bayes calibrate their
+interpretive bands.
+
+## Interpreting the Bayes factor: the Kass–Raftery scale
+
+A Bayes factor is a continuous measure of evidence, but it helps to have
+rough verbal landmarks. Kass and Raftery [@kass1995bayes] give a
+now-standard scale. Lecture states it in terms of the raw Bayes factor
+$\mathrm{BF}_{A0}$; this chapter also lists the equivalent
+$2\log\mathrm{BF}$ values, since $2\log\mathrm{BF}$ is just a monotone
+re-labelling of $\mathrm{BF}$ and shares its units with the Wilks
+statistic $2\log\Lambda$ of the previous chapter:
+
+| Bayes factor $\mathrm{BF}_{A0}$ | $2\log\mathrm{BF}_{A0}$ | Evidence for $H_A$ |
+|------------------------|------------------------|------------------------|
+| $1$ to $3$ | $0$ to $2$ | not worth more than a bare mention |
+| $3$ to $20$ | $2$ to $6$ | positive |
+| $20$ to $150$ | $6$ to $10$ | strong |
+| $> 150$ | $> 10$ | very strong |
+
+A *negative* value of $2\log\mathrm{BF}_{A0}$ points the other way: it
+is evidence for the null $H_0$, and the same magnitudes apply with the
+roles reversed. The point worth stressing is that this scale, due to
+Kass and Raftery, is deliberately coarse: it is meant for reading off a
+verdict, not for hair-splitting near a boundary.
+
+We now compute the Bayes factor for the NYC data using the book's
+standard vague prior $\text{Gamma}(\alpha = 5,\ \beta = 0.1)$. This
+prior has mean $\alpha/\beta = 50$ and is spread over an enormous range,
+so under $H_A$ it spends almost all of its mass on rates nowhere near
+the data, exactly the situation in which the Occam penalty bites.
+
+```{r}
+#| label: bf-vague
+lambda.naught <- 602
+alpha <- 5
+beta  <- 0.1
+
+log.BF <- alpha * log(beta) - lgamma(alpha) +
+          lgamma(alpha + sum.x) -
+          (alpha + sum.x) * log(beta + n) +
+          n * lambda.naught -
+          sum.x * log(lambda.naught)
+
+two.log.BF <- 2 * log.BF
+two.log.BF
+```
+
+Under the vague prior the statistic is $2\log\mathrm{BF}_{A0} = -87.79$,
+a large *negative* number. On the Kass–Raftery scale this is
+overwhelming evidence in favor of the **null** $H_0:\lambda = 602$, even
+though the sample mean $\bar x = 604.7241$ sits above $602$. The reason
+is precisely the averaging penalty: a prior with mean $50$ assigns
+essentially no mass to rates near $\lambda_0$, so the alternative's
+marginal likelihood (its likelihood *averaged over the prior*) is tiny,
+and the sharp null, which is allowed to sit right at $602$, wins
+comfortably. This is the Bayes factor's automatic Occam's razor
+punishing a wastefully diffuse alternative.
+
+You can explore how the verdict depends on the prior below. The cell is
+self-contained and base R; try shrinking `beta` toward $0$ to make the
+prior even vaguer (the evidence for $H_0$ strengthens), or pulling the
+prior mean $\alpha/\beta$ up toward $\lambda_0$ and watch the sign of
+$2\log\mathrm{BF}$ flip.
+
+```{webr-r}
+sum.x <- 477732; n <- 790; lambda.naught <- 602
+
+two.log.BF <- function(alpha, beta) {
+  2 * (alpha * log(beta) - lgamma(alpha) +
+       lgamma(alpha + sum.x) -
+       (alpha + sum.x) * log(beta + n) +
+       n * lambda.naught -
+       sum.x * log(lambda.naught))
+}
+
+two.log.BF(alpha = 5, beta = 0.1)
+```
+
+## Prior sensitivity and Lindley's paradox
+
+The verdict we just reached is not a property of the data alone. It is a
+joint property of the data *and* the prior we chose under $H_A$. To see
+how fragile it is, repeat the computation with a prior that is tightly
+concentrated at the null value. Take
+$\text{Gamma}(\alpha = 60200,\ \beta = 100)$, which has mean
+$\alpha/\beta = 602 =
+\lambda_0$ and a tiny standard deviation
+$\sqrt{\alpha}/\beta = \sqrt{60200}/100 \approx
+2.45$. This prior bets almost everything on rates within a few units of
+$602$, right where the data live.
+
+```{r}
+#| label: bf-tight
+alpha.tight <- 60200
+beta.tight  <- 100
+
+log.BF.tight <- alpha.tight * log(beta.tight) - lgamma(alpha.tight) +
+                lgamma(alpha.tight + sum.x) -
+                (alpha.tight + sum.x) * log(beta.tight + n) +
+                n * lambda.naught -
+                sum.x * log(lambda.naught)
+
+2 * log.BF.tight
+```
+
+Now $2\log\mathrm{BF}_{A0} = 6.44$, a *positive* number landing in the
+"strong evidence for $H_A$" band of the Kass–Raftery scale. The same
+data, the same null, the same Bayes-factor machinery, and yet the
+conclusion has reversed, from overwhelming support for $H_0$ to strong
+support for $H_A$, simply by changing the prior under the alternative.
+By concentrating the prior near $\lambda_0$ we removed the Occam
+penalty, so the alternative is no longer punished for being vague and
+its modest edge in fit (the data mean is $604.72 > 602$) is allowed to
+count.
+
+::: callout-warning
+## Lindley's paradox
+
+The dependence we just exhibited is **Lindley's paradox**: for a fixed
+data set, a Bayesian test of a sharp null can be made to favor either
+hypothesis essentially at will by changing the spread of the prior under
+$H_A$, and a sufficiently diffuse alternative will support the null no
+matter what the data say. This is not a numerical accident; it is
+structural, because the marginal likelihood under $H_A$ is the
+likelihood averaged over the prior, and that average shrinks as the
+prior is spread thinner. The practical lesson is that the prior under
+the alternative is **not** a nuisance to be set vaguely "to be safe":
+with a sharp null it is a load-bearing modelling choice that must be
+justified, and one can artificially skew the result by centering the
+prior on $\lambda_0$. Where the conclusion matters, report a range of
+priors rather than a single Bayes factor.
+:::
+
+The reader can watch the paradox unfold directly. The cell below sweeps
+the prior standard deviation while holding its mean fixed at
+$\lambda_0 = 602$, and plots $2\log\mathrm{BF}$ against it; the curve
+crosses zero as the prior widens, marking the point at which the verdict
+flips from $H_A$ to $H_0$. Try moving the prior mean off $602$, or
+widening the range of standard deviations.
+
+```{webr-r}
+sum.x <- 477732; n <- 790; lambda.naught <- 602
+
+two.log.BF <- function(alpha, beta) {
+  2 * (alpha * log(beta) - lgamma(alpha) +
+       lgamma(alpha + sum.x) -
+       (alpha + sum.x) * log(beta + n) +
+       n * lambda.naught -
+       sum.x * log(lambda.naught))
+}
+
+prior.sd  <- seq(2, 60, length.out = 200)
+prior.mean <- lambda.naught
+beta.grid  <- prior.mean / prior.sd^2
+alpha.grid <- prior.mean * beta.grid
+
+vals <- mapply(two.log.BF, alpha.grid, beta.grid)
+
+plot(prior.sd, vals, type = "l",
+     xlab = "prior SD (prior mean fixed at 602)",
+     ylab = "2 log BF (A vs 0)")
+abline(h = 0, lty = 2)   # above the line: evidence for H_A; below: for H_0
+```
+
+## What the Bayes factor adds
+
+Set against the frequentist tests of the last two chapters, the Bayes
+factor changes the question in two ways. First, it compares the two
+hypotheses symmetrically: a $p$-value can only ever cast doubt on $H_0$,
+never accumulate evidence *for* it, whereas a Bayes factor below $1$ is
+honest evidence for the null. Second, it conditions on the data we
+actually saw rather than on hypothetical data at least as extreme, which
+(as the final chapter discusses) means the Bayesian analysis obeys the
+likelihood principle while the $p$-value does not.
+
+The price is the prior. The Generalized Likelihood Ratio Test of the
+previous chapter needed no prior and, via Wilks' theorem, no tuning
+beyond a significance level; the Bayes factor demands a fully specified
+prior under $H_A$, and — as Lindley's paradox makes vivid — the answer
+can depend on that choice as much as on the data. Neither approach is
+uniformly "right". They answer genuinely different questions about the
+same number $\lambda$, which has been the recurring theme of this book.

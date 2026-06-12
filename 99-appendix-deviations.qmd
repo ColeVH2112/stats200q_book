@@ -1,0 +1,53 @@
+---
+title: "Appendix: Notational Deviations"
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+This appendix lists every place where this book's notation departs from
+the terminology used in STATS 200Q. There are exactly two, both
+deliberate, both are explained below. Apart from these two, the book
+follows class convention throughout.
+
+## Deviation 1 — the Poisson rate is written $\lambda$, not $\mu$
+
+In lecture the rate of the Poisson distribution is written $\mu$; the
+maximum likelihood estimate of the Poisson mean, for instance, appears
+as $\hat\mu = \bar x$. This book writes the Poisson rate as $\lambda$
+throughout, so the same estimate reads
+$\hat\lambda_{\mathrm{MLE}} = \bar x$. The choice is deliberate:
+$\lambda$ is the conventional symbol for a Poisson rate, and it keeps
+the Poisson–Gamma conjugacy that runs through the book in its most
+recognizable form. The parameter, its estimators, and every derivation
+are otherwise identical to lecture. Only the symbol changes, from $\mu$
+to $\lambda$.
+
+## Deviation 2 — the Gamma rate parameter is written $\beta$, not $\lambda$
+
+In lecture the Gamma distribution is written
+$\text{Gamma}(\alpha, \lambda)$, with $\alpha$ the shape and $\lambda$
+the **rate**, so that its density is $$
+f_{\alpha,\lambda}(y) = \frac{\lambda^{\alpha}}{\Gamma(\alpha)}\, y^{\alpha-1} e^{-\lambda y},
+\qquad y > 0.
+$$
+
+Having taken $\lambda$ for the Poisson rate in Deviation 1, the book
+cannot also use it for the Gamma rate without a collision. The prior
+$\text{Gamma}(\alpha, \lambda)$ would have a rate $\lambda$ that has
+nothing to do with the Poisson $\lambda$ being estimated, and an
+expression such as the posterior
+$\text{Gamma}(\alpha + \sum x_i,\ \lambda + n)$ would be genuinely
+ambiguous.
+
+To avoid this, **the Gamma rate parameter is written** $\beta$
+throughout. The prior is $$
+\lambda \sim \text{Gamma}(\alpha, \beta),
+\qquad
+f(\lambda) = \frac{\beta^{\alpha}}{\Gamma(\alpha)}\, \lambda^{\alpha-1} e^{-\beta\lambda},
+$$ the shape $\alpha$ is unchanged, and anywhere the class would have
+written the Gamma rate as $\lambda$, this book writes $\beta$. The
+second argument of $\text{Gamma}$ is still the rate, exactly as in
+class; only the symbol for it changes. Consequently the posterior is
+$\text{Gamma}(\alpha + \sum x_i,\ \beta + n)$ and the posterior mean is
+$m(x) = \tfrac{\alpha + \sum x_i}{\beta + n}$.

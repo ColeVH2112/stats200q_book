@@ -1,0 +1,46 @@
+project:
+  type: book
+  output-dir: _book
+
+book:
+  title: "Statistical Inference for NYC Collision Counts"
+  subtitle: "A Poisson–Gamma Case Study"
+  author: "Cole Van Hersett"
+  date: "2026-06-11"
+  chapters:
+    - index.qmd
+    - 01-mle.qmd
+    - 02-bayesian.qmd
+    - 03-sampling-distribution.qmd
+    - 04-bias-variance.qmd
+    - 05-fisher-crlb.qmd
+    - 06-mse.qmd
+    - 07-asymptotics.qmd
+    - 08-intervals.qmd
+    - 09-bootstrap.qmd
+    - 10-metropolis-hastings.qmd
+    - 11-hypothesis-testing.qmd
+    - 12-glrt.qmd
+    - 13-bayesian-ht.qmd
+    - 14-sufficiency.qmd
+    - 99-appendix-deviations.qmd
+    - references.qmd
+
+bibliography: references.bib
+
+webr:
+  packages: []
+  autoload-packages: false
+  show-startup-message: false
+
+filters:
+  - webr
+
+format:
+  html:
+    theme:
+      - cosmo
+    css: styles.css
+    toc: true
+    number-sections: true
+    html-math-method: katex

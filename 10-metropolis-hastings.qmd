@@ -1,0 +1,323 @@
+---
+title: "Sampling the Posterior: Metropolis–Hastings"
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+#| echo: false
+library(tidyverse)
+x      <- read_csv("data/nyc_collisions.csv")$count
+n      <- length(x)
+x.bar  <- mean(x)
+sum.x  <- sum(x)
+```
+
+Every Bayesian computation so far has leaned on a piece of good luck.
+Because the Gamma prior is conjugate to the Poisson likelihood, the
+posterior for $\lambda$ came out as another Gamma: closed-form, with a
+clean mean, mode, and median, and credible intervals we could read off
+with a single call to `qgamma`. That luck is the exception. Change the
+model even slightly and the posterior stops being a named distribution:
+we can still write it down up to a normalizing constant, but the
+constant (the integral that makes it integrate to one) is intractable.
+This chapter introduces the workhorse that frees Bayesian inference from
+conjugacy: the **Metropolis–Hastings** algorithm, which draws samples
+from a target distribution knowing only an unnormalized version of it.
+
+To keep ourselves honest, we apply it to a problem where we already know
+the answer. We will sample from the Gamma posterior we derived in the
+Bayesian-estimation chapter, but pretend we do not know it is a Gamma.
+If Metropolis–Hastings recovers the same posterior mean and the same
+credible interval we got from `qgamma`, we can trust it on the harder
+problems where the closed form is genuinely unavailable.
+
+## The target: an unnormalized posterior
+
+Put the book's standard vague prior
+$\lambda \sim \text{Gamma}(\alpha = 5,\ \beta = 0.1)$ on the rate, with
+$\beta$ the **rate** parameter (the one deliberate notational departure
+of this book, cataloged in the [appendix on
+deviations](99-appendix-deviations.qmd)). Combining the prior with the
+Poisson likelihood, the posterior is proportional to the product of the
+two, and the messy constants drop out:
+
+::: {.callout-tip collapse="true"}
+## Derivation of the unnormalized posterior
+
+$$
+\begin{aligned}
+f(\lambda \mid X)
+  &\propto f(\lambda) \cdot L_X(\lambda) \\
+  &= \frac{\beta^{\alpha}}{\Gamma(\alpha)}\,\lambda^{\alpha - 1} e^{-\beta \lambda}
+     \cdot \prod_{i=1}^n \frac{\lambda^{x_i} e^{-\lambda}}{x_i!} \\
+  &\propto \lambda^{\alpha - 1 + \sum_{i=1}^n x_i}\; e^{-(\beta + n)\lambda}.
+\end{aligned}
+$$ Every factor that does not involve $\lambda$, namely the constants
+$\beta^\alpha / \Gamma(\alpha)$ and $\prod_i x_i!$, has been absorbed
+into the proportionality sign.
+:::
+
+$$
+f(\lambda \mid X) \;\propto\; \lambda^{\alpha - 1 + \sum_{i=1}^n x_i}\; e^{-(\beta + n)\lambda}.
+$$
+
+We recognize this kernel as that of a
+$\text{Gamma}\!\big(\alpha + \sum x_i,\ \beta + n\big)$ density, so in
+truth
+
+$$
+\lambda \mid X \;\sim\; \text{Gamma}\!\left(\alpha + \sum_{i=1}^n x_i,\; \beta + n\right),
+$$
+
+with $\beta + n$ the rate. For the remainder of this chapter we
+deliberately forget this last line. All we will allow ourselves to
+evaluate is the unnormalized kernel
+$\lambda^{\alpha - 1 + \sum x_i} e^{-(\beta + n)\lambda}$, the thing we
+*can* always write down, and we will reconstruct the posterior from
+samples alone.
+
+## The Metropolis–Hastings algorithm
+
+The central difficulty is that we know $f(\lambda \mid X)$ only up to a
+constant. The beautiful fact behind Metropolis–Hastings is that the
+unknown constant **never matters**, because the algorithm only ever
+looks at *ratios* of the target, in which the constant cancels.
+
+::: {#def-metropolis-hastings}
+## Metropolis–Hastings algorithm
+
+To sample from a target density $f$ known only up to a normalizing
+constant, fix a **proposal density** $g(\cdot \mid \lambda)$ and
+iterate. Starting from a current value $\lambda^{(i)}$:
+
+1.  Propose a candidate
+    $\lambda^{(i+1)} \sim g(\cdot \mid \lambda^{(i)})$.
+2.  Accept the candidate with probability $$
+    \min\!\left(1,\; \frac{f(\lambda^{(i+1)})\, g(\lambda^{(i)} \mid \lambda^{(i+1)})}
+                        {f(\lambda^{(i)})\, g(\lambda^{(i+1)} \mid \lambda^{(i)})}\right),
+    $$ in which case set the next state to $\lambda^{(i+1)}$; otherwise
+    reject it and keep $\lambda^{(i)}$ as the next state.
+3.  Repeat for many steps.
+
+The resulting sequence
+$\lambda^{(0)}, \lambda^{(1)}, \lambda^{(2)}, \dots$ is a Markov chain
+whose stationary distribution is $f$.
+:::
+
+Two features make this practical. First, the target appears only through
+the ratio $f(\lambda^{(i+1)}) / f(\lambda^{(i)})$, so the normalizing
+constant cancels, which is exactly why we may use the unnormalized
+kernel. Second, if the proposal is symmetric, meaning
+$g(\lambda^{(i)} \mid \lambda^{(i+1)}) = g(\lambda^{(i+1)} \mid \lambda^{(i)})$,
+the proposal factors cancel too and the acceptance probability collapses
+to the simpler Metropolis ratio $$
+\min\!\left(1,\; \frac{f(\lambda^{(i+1)})}{f(\lambda^{(i)})}\right).
+$$
+
+A natural symmetric choice is the random-walk Normal proposal: given the
+current $\lambda^{(i)}$, draw
+$\lambda^{(i+1)} \sim N(\lambda^{(i)}, \sigma^2)$. Because a Normal
+density depends only on the distance
+$|\lambda^{(i+1)} - \lambda^{(i)}|$, it is symmetric, and the $g$
+factors disappear. The proposal standard deviation $\sigma$ (in code,
+`prop.sd`) is the one tuning knob: too small and the chain inches along,
+exploring the posterior slowly; too large and almost every bold proposal
+is rejected and the chain stands still. A common rule of thumb is to
+tune $\sigma$ for an acceptance rate near $25\%$.
+
+::: callout-note
+## Why a random walk, not a fixed proposal
+
+It is tempting to propose from a *fixed* distribution that ignores the
+current state (say an $\text{Exponential}(1)$), but such a proposal puts
+essentially all its mass near zero and can never reach the posterior,
+which lives near $\bar x \approx 605$. A random walk centered at the
+current value lets the chain *climb* from a poor starting point up to
+the high-probability region and then wander around inside it, which is
+what lets it explore a posterior whose location we did not know in
+advance.
+:::
+
+### Working on the log scale
+
+The unnormalized kernel raises $\lambda$ to a power of order
+$\sum x_i = 477{,}732$, so $f(\lambda)$ itself underflows to zero in
+floating point. We never need $f$ on its own, only the ratio, so we
+compute everything through the log-posterior
+
+$$
+\log f(\lambda \mid X) = \Big(\alpha - 1 + \sum_{i=1}^n x_i\Big)\log \lambda
+  - (\beta + n)\,\lambda \;+\; \text{const},
+$$
+
+and form the log of the acceptance ratio as a difference,
+$\log f(\lambda^{(i+1)}) - \log f(\lambda^{(i)})$, which exponentiate only
+at the very end. This is the same numerical discipline that took us from
+the likelihood $L_X(\lambda)$ to the log-likelihood $\ell(\lambda)$ in
+the first chapter: sums and differences of logs are stable where
+products and ratios of huge numbers are not.
+
+## Running the chain
+
+The cell below is the flagship simulation of the chapter: a complete
+random-walk Metropolis sampler in base R, self-contained so it runs in
+your browser. It needs only two summaries of the data, the total
+$\sum x_i$ and the count $n$, plus the prior hyperparameters, all
+declared at the top. Try changing the proposal width `prop.sd`, the
+starting value `lambda.curr`, the number of iterations, or the burn-in
+length, and watch how the histogram and the acceptance rate respond.
+
+```{webr-r}
+sum.x <- 477732
+n     <- 790
+alpha <- 5      
+beta  <- 0.1   
+
+
+log.post <- function(lambda) {
+  (alpha - 1 + sum.x) * log(lambda) - (beta + n) * lambda
+}
+
+n.iter  <- 10000
+burn.in <- 5000 
+prop.sd <- 5  
+
+lambda.chain <- numeric(n.iter)
+lambda.curr  <- 1.0      
+n.accept     <- 0
+
+for (i in 1:n.iter) {
+  lambda.prop <- rnorm(1, mean = lambda.curr, sd = prop.sd)
+  if (lambda.prop > 0) {
+    log.ratio <- log.post(lambda.prop) - log.post(lambda.curr)
+    if (log(runif(1)) < log.ratio) {
+      lambda.curr <- lambda.prop   
+      n.accept    <- n.accept + 1
+    }
+  }
+  lambda.chain[i] <- lambda.curr  
+}
+
+# discard the burn-in
+lambda.post <- lambda.chain[(burn.in + 1):n.iter]
+
+cat("acceptance rate:", round(n.accept / n.iter, 3), "\n")
+
+plot(lambda.chain, type = "l",
+     xlab = "iteration", ylab = "lambda",
+     main = "Metropolis-Hastings trace")
+abline(v = burn.in, lty = 2)   # end of burn-in
+
+hist(lambda.post, breaks = 30, freq = FALSE,
+     xlab = "lambda", main = "Sampled posterior (post burn-in)")
+```
+
+Two things to notice in the trace plot. From the deliberately bad start
+at $\lambda = 1$, the chain shoots upward in the first few hundred steps
+until it reaches the neighborhood of the posterior mode near
+$\bar x \approx 605$; everything before it settles is burn-in and is
+discarded. After that it wanders steadily around the mode: it is mixing,
+drawing what are effectively samples from the posterior. The histogram
+of the post-burn-in draws is our Monte-Carlo reconstruction of
+$f(\lambda \mid X)$, built without ever invoking the word "Gamma".
+
+::: callout-warning
+## Burn-in and the price of correlation
+
+The samples from a Markov chain are not independent: each value is a
+small step from the previous one, so neighboring draws are correlated.
+This does not bias the estimates, since the chain's stationary
+distribution is still the posterior, but it does mean the chain carries
+less information than the same number of independent draws would, and it
+is why we must discard the burn-in before the chain has become
+stationary. Diagnostics like the trace plot exist precisely to check, by
+eye, that the chain has stopped drifting and is exploring a stable
+region.
+:::
+
+## Reading off posterior summaries
+
+Once we have post-burn-in samples, every posterior quantity becomes a
+plain sample statistic. The posterior mean is approximated by the sample
+mean of the draws, and the $95\%$ credible interval by their empirical
+$2.5\%$ and $97.5\%$ quantiles. Recall from the Bayesian-estimation
+chapter that we *named* the posterior mean $m(x) = E[\lambda \mid X]$;
+Metropolis–Hastings hands us a Monte-Carlo estimate of exactly that
+expectation, as an average over samples rather than a closed-form ratio.
+
+```{webr-r}
+mean(lambda.post)                       
+quantile(lambda.post, c(.025, .975))
+```
+
+`{webr-r}` cell produce no build-time output, so we cannot quote the
+numbers it yields in prose. To put a concrete value on the page, the
+next static cell runs the same sampler at build time with a fixed seed
+and reports its summaries alongside the exact answer.
+
+## Comparison with the exact posterior
+
+Here is the payoff. Because this particular posterior *is* a Gamma, we
+can compute its mean and credible interval exactly and check the sampler
+against the truth. The exact posterior is
+$\text{Gamma}(\alpha + \sum x_i,\ \beta + n)$, its mean is
+$m(x) = E[\lambda \mid X] = \dfrac{\alpha + \sum x_i}{\beta + n}$, and
+its credible interval comes straight from `qgamma`.
+
+```{r}
+#| label: mh-vs-exact
+set.seed(1)
+alpha <- 5
+beta  <- 0.1
+
+log.post <- function(lambda) {
+  (alpha - 1 + sum.x) * log(lambda) - (beta + n) * lambda
+}
+n.iter  <- 10000
+burn.in <- 5000
+prop.sd <- 5
+lambda.chain <- numeric(n.iter)
+lambda.curr  <- 1.0
+for (i in 1:n.iter) {
+  lambda.prop <- rnorm(1, mean = lambda.curr, sd = prop.sd)
+  if (lambda.prop > 0) {
+    log.ratio <- log.post(lambda.prop) - log.post(lambda.curr)
+    if (log(runif(1)) < log.ratio) lambda.curr <- lambda.prop
+  }
+  lambda.chain[i] <- lambda.curr
+}
+lambda.post <- lambda.chain[(burn.in + 1):n.iter]
+
+mh.mean <- mean(lambda.post)
+mh.ci   <- quantile(lambda.post, c(.025, .975))
+
+alpha.post <- alpha + sum.x
+beta.post  <- beta + n
+exact.mean <- alpha.post / beta.post
+exact.ci   <- qgamma(c(.025, .975), shape = alpha.post, rate = beta.post)
+
+c(mh.mean = mh.mean, exact.mean = exact.mean)
+rbind(mh = mh.ci, exact = exact.ci)
+```
+
+The Metropolis–Hastings posterior mean, $604.6554$, sits right on top of
+the exact posterior mean $m(x) = 604.6538$, and the sampled credible
+interval matches the exact `qgamma` interval to within Monte-Carlo
+noise. Every remaining discrepancy is the random scatter of a finite
+run; lengthening the chain or shortening the burn-in trades that noise
+for compute.
+
+This is the whole point. We threw away the knowledge that the posterior
+was a Gamma, fed the algorithm nothing but an unnormalized kernel and a
+random-walk proposal, and recovered the same posterior mean and the same
+credible interval that conjugacy gave us in closed form. When the model
+is more elaborate and no closed form exists (the situation in
+essentially every applied Bayesian analysis beyond this book's tidy
+Poisson–Gamma pair), Metropolis–Hastings, and its modern descendants,
+are how the posterior gets sampled at all. The conjugate case was the
+rehearsal; this is the method that scales.

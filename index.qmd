@@ -1,0 +1,91 @@
+# Preface {.unnumbered}
+
+This book is a single, continuous case study in statistical inference. We take one
+data set, the number of motor-vehicle collisions reported in New York City on each
+day over a two-year period, and follow it from a first guess at a model all the way
+through the machinery of a modern inference course: maximum likelihood, Bayesian
+estimation, the information inequality, asymptotics, interval estimation, simulation,
+hypothesis testing, and finally the structural ideas (sufficiency and the likelihood
+principle) that tie everything together.
+
+The thread running through every chapter is a single modelling assumption: that the
+daily collision count is a draw from a **Poisson** distribution with an unknown rate
+$\lambda$, and, when we put on our Bayesian hat, that $\lambda$ itself is drawn from
+a **Gamma** prior. Almost every estimator, interval, and test in the book is some way
+of saying something about that one number $\lambda$. By holding the data and the model
+fixed and changing only the *question*, I hope the reader comes away seeing how the
+different schools of inference are really different answers to "what does this data
+tell us about $\lambda$?"
+
+::: {.callout-note}
+## How to read the code
+Plots and data summaries are computed once, when the book is built, and appear as
+static figures. The **simulations**, however, are live: any code block with a
+*Run Code* button runs entirely in your browser (no R installation needed), and you
+are encouraged to change a rate, a prior, or a sample size and re-run it to see what
+happens. Those interactive blocks are the heart of the book. Most of the statistical
+ideas here are easier to *see* in a histogram than to read in a formula.
+
+Because they execute in the browser, these interactive cells will **not** run if you
+press *Run* inside RStudio (you will get a `webr-r: command not found` message if you
+try). Open the rendered HTML book in a browser and use each cell's own *Run Code*
+button instead.
+:::
+
+## The data
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+library(tidyverse)
+collisions <- read_csv("data/nyc_collisions.csv")
+
+x      <- collisions$count   # one collision count per day
+n      <- length(x)          # number of days
+x.bar  <- mean(x)            # sample mean
+sum.x  <- sum(x)             # total collisions
+```
+
+The data consist of $n = 790$ daily counts. A first look at the series shows a noisy
+but fairly stable level, hovering around 605 collisions per day with no
+strong trend.
+
+```{r}
+#| label: fig-series
+#| fig-cap: "Daily NYC collision counts over the two-year period. The dashed line marks the sample mean."
+ggplot(collisions, aes(x = DATE, y = count)) +
+  geom_line(color = "darkred", alpha = 0.7) +
+  geom_hline(yintercept = x.bar, linetype = "dashed") +
+  labs(x = "Date", y = "Collisions per day") +
+  theme_minimal()
+```
+
+Across the whole period the average is $\bar{x} = 604.72$ collisions per
+day, with $\sum_{i=1}^n x_i = 477{,}732$ collisions in total.
+These two numbers — really just the sum and the count — will turn out to carry *all*
+the information the Poisson model can extract from this data, a fact we make precise in
+the final chapter on sufficiency.
+
+::: {.callout-warning}
+## A caveat about the model
+A genuine Poisson distribution has its variance equal to its mean. Here the sample
+variance ($\approx 10{,}330$) is far larger than the
+sample mean ($\approx 605$), so the real counts are *overdispersed*
+relative to Poisson. Throughout this book I treat "Poisson($\lambda$)" as a deliberate
+**working model** (the simplest one-parameter model for counts, and the right setting
+to learn the inference toolkit) rather than a claim that it fits perfectly. A natural
+sequel would replace it with a Negative-Binomial model, but the methods we develop are
+exactly the ones you would use there too.
+:::
+
+## A note on notation
+
+I follow the terminology and notation used in STATS 200Q throughout. There are exactly
+two deliberate departures, both about rate parameters. First, I write the **Poisson rate
+as $\lambda$** where the class writes it $\mu$, since $\lambda$ is the conventional symbol
+for a Poisson rate. Second, because $\lambda$ is then taken, I write the **Gamma rate
+parameter as $\beta$** rather than the $\lambda$ used in class, so the prior is
+$\text{Gamma}(\alpha, \beta)$. Both choices are catalogued in the [appendix on notational
+deviations](99-appendix-deviations.qmd); nothing else in the book departs from class
+convention.

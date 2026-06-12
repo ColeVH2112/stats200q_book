@@ -1,0 +1,240 @@
+---
+title: "Hypothesis Testing"
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+#| echo: false
+library(tidyverse)
+x      <- read_csv("data/nyc_collisions.csv")$count
+n      <- length(x)
+x.bar  <- mean(x)
+sum.x  <- sum(x)
+```
+
+So far every chapter has answered the question "what is $\lambda$?" —
+first with a single best guess (the MLE and the posterior mean), then
+with an interval that pins down a plausible range. Now we change the
+question one last time. Instead of asking *what* $\lambda$ is, we ask a
+yes-or-no question about it: **is** $\lambda$ bigger than some benchmark
+value we care about? That is the business of hypothesis testing, and it
+is the natural endpoint of the estimation story. The interval told us
+where $\lambda$ probably lives; a test forces a decision.
+
+A concrete version makes this sharp. Suppose the city has historically
+averaged $602$ collisions per day, and we want to know whether the true
+daily rate has crept *above* that benchmark. Our sample mean over the
+two-year period is $\bar x = 604.7241$, which is a little above $602$,
+but the sample mean is a random quantity, and a value of 604.7 could
+perfectly well arise by chance even if the true rate were exactly $602$.
+The test asks: how surprising is a sample mean this large, *if the rate
+really were* $602$? If it is surprising enough, we conclude the rate has
+genuinely exceeded the benchmark.
+
+## Setting up the hypotheses
+
+We frame the question as two competing claims about the parameter. The
+**null hypothesis** $H_0$ is the benchmark we are trying to disprove;
+the **alternative** $H_A$ is the claim we would accept if the data push
+us off the null. In parameter form,
+
+$$
+H_0 : \lambda = \lambda_0 = 602,
+\qquad
+H_A : \lambda > 602 .
+$$
+
+```{r}
+#| label: lambda-naught
+lambda.naught <- 602
+```
+
+This is a *one-sided* test: we only care about the rate exceeding the
+benchmark, not about it falling below. The whole apparatus below is
+built to answer one question: assuming $H_0$ is true, how probable is
+data at least as extreme as what we saw? It then rejects $H_0$ when that
+probability is small.
+
+::: {#def-power}
+## Type I error, Type II error, and power
+
+A test partitions the possible data into a **rejection region** (data
+for which we reject $H_0$) and its complement. Two things can go wrong:
+
+-   A **Type I error** is rejecting $H_0$ when it is true. Its
+    probability is the **significance level**, $$
+    \alpha = \mathbb{P}_0(\text{reject } H_0),
+    $$ where $\mathbb{P}_0$ means probability computed under
+    $H_0:\lambda=\lambda_0$.
+-   A **Type II error** is failing to reject $H_0$ when $H_A$ is true;
+    its probability is written
+    $\beta = \mathbb{P}_A(\text{do not reject } H_0)$.
+
+The **power** of the test is
+$1 - \beta = \mathbb{P}_A(\text{reject } H_0)$, the probability of
+correctly detecting a true alternative.
+:::
+
+We fix $\alpha$ in advance (the conventional choice is $\alpha = 0.05$)
+and then look for the test that, subject to that ceiling on false
+positives, makes $\beta$ as small as possible, or equivalently, makes
+the power as large as possible. The Neyman–Pearson lemma tells us
+exactly what that test looks like.
+
+## The likelihood-ratio test
+
+The idea of Neyman and Pearson is to compare how well two specific rate
+values explain the data, by taking the ratio of the two likelihoods.
+Following our conventions, large values of the ratio are evidence *for*
+$H_A$:
+
+$$
+\frac{f_A(x)}{f_0(x)}
+= \frac{\displaystyle\prod_{i=1}^n \frac{\lambda_A^{x_i} e^{-\lambda_A}}{x_i!}}
+       {\displaystyle\prod_{i=1}^n \frac{\lambda_0^{x_i} e^{-\lambda_0}}{x_i!}}
+\;\ge\; c .
+$$
+
+Here $f_A$ and $f_0$ are the joint pmfs under a particular alternative
+rate $\lambda_A$ and under $\lambda_0$, and $c$ is a threshold chosen to
+give level $\alpha$. The Neyman–Pearson lemma says this ratio test is
+the **most powerful** test of the simple null $\lambda=\lambda_0$
+against the simple alternative $\lambda=\lambda_A$. The $x_i!$ terms
+cancel and the products collapse, so the ratio simplifies dramatically.
+
+::: {.callout-tip collapse="true"}
+## Derivation: reducing the ratio to a sum
+
+Cancelling the factorials and gathering the exponents, $$
+\frac{f_A(x)}{f_0(x)}
+= \left( \frac{\lambda_A}{\lambda_0} \right)^{\sum_{i=1}^n x_i}\, e^{-n(\lambda_A - \lambda_0)} .
+$$ The test "reject when this ratio $\ge c$" is monotone in the ratio,
+so we may take logs. Rejecting when $\frac{f_A(x)}{f_0(x)} \ge c$ is
+equivalent to $$
+\Big(\textstyle\sum_{i=1}^n x_i\Big) \log\!\left(\frac{\lambda_A}{\lambda_0}\right)
+  - n(\lambda_A - \lambda_0) \;\ge\; \log c .
+$$ Because we are in the alternative $\lambda_A > \lambda_0$, the factor
+$\log(\lambda_A/\lambda_0) > 0$ is a *positive* constant. Dividing
+through by it and absorbing everything that does not depend on the data
+into a single constant $c'$, the rule becomes simply $$
+\sum_{i=1}^n x_i \;\ge\; c' .
+$$
+:::
+
+The upshot is clean. Since $\lambda_A > \lambda_0$ forces
+$\log(\lambda_A/\lambda_0) > 0$, the likelihood ratio is an increasing
+function of $\sum_i x_i$, and the most powerful test reduces to
+
+$$
+\text{reject } H_0 \quad\text{when}\quad \sum_{i=1}^n x_i > c .
+$$
+
+Equivalently, since $\bar x = \sum_i x_i / n$, we reject when the sample
+mean is large enough. This matches our intuition exactly: a daily rate
+above $602$ should show up as an unusually large total over the two
+years.
+
+::: callout-note
+## Why this test is uniformly most powerful
+
+The rejection region $\sum_i x_i > c$ does not depend on which
+alternative value $\lambda_A > \lambda_0$ we used to derive it. The
+constant $c$ was chosen purely to hit level $\alpha$ under $H_0$, and
+the form of the region is the same for every $\lambda_A > \lambda_0$. A
+single test is therefore most powerful against *every* point in the
+one-sided alternative at once. This is what it means to be **Uniformly
+Most Powerful (UMP)**. It follows from Neyman–Pearson together with the
+fact that the Poisson family has a monotone likelihood ratio in the
+statistic $\sum_i x_i$: whenever the likelihood ratio is monotone in a
+statistic, the one-sided likelihood-ratio test in that statistic is UMP
+for the one-sided alternative.
+:::
+
+## Computing a $p$-value by simulation
+
+We have the rejection region; what remains is to report how strongly the
+observed data argue against $H_0$. The $p$-value is the probability,
+computed under $H_0$, of seeing a test statistic at least as extreme as
+the one we got: $$
+p = \mathbb{P}_0\!\left( \bar X \ge \bar x_{\text{obs}} \right),
+$$ where $\bar x_{\text{obs}} = 604.7241$ is our observed sample mean.
+We could evaluate this analytically (under $H_0$ the sum $\sum_i X_i$ is
+$\text{Poisson}(n\lambda_0)$), but it is more transparent, and more in
+keeping with the simulation spirit of this book, to estimate it by Monte
+Carlo. We simulate many data sets *as if* $H_0$ were true, recompute the
+sample mean each time, and ask how often it lands at or above what we
+actually observed.
+
+The cell below does exactly this. The only data facts it needs are the
+sample size and the observed mean, declared at the top so the simulation
+is self-contained. Try changing `lambda.naught` to see how the $p$-value
+responds when you move the benchmark, or increase the number of
+replicates for a more stable estimate.
+
+```{webr-r}
+n             <- 790
+x.bar         <- 604.7241   
+lambda.naught <- 602    
+
+sample.means <- replicate(10000, {
+  mean(rpois(n, lambda.naught))
+})
+
+p.value <- mean(sample.means >= x.bar)
+p.value
+
+# Picture: where does the observed mean fall in the null distribution?
+hist(sample.means, breaks = 40, freq = FALSE,
+     main = "Sampling distribution of the mean under H_0",
+     xlab = "simulated sample mean")
+abline(v = x.bar, lty = 2, lwd = 2)   # the observed mean
+```
+
+Because a `{webr-r}` cell produces no output at build time, we also
+compute the same $p$-value once at build time so we can quote it in the
+text. (Here we use the exact null distribution
+$\sum_i X_i \sim \text{Poisson}(n\lambda_0)$ rather than simulation,
+which removes the Monte-Carlo noise.)
+
+```{r}
+#| label: p-value
+p.value <- 1 - ppois(sum.x - 1, lambda = n * lambda.naught)
+p.value
+```
+
+The one-sided $p$-value is $9\times 10^{-4}$. Read it carefully: *if*
+the true daily rate were exactly $602$, the probability of observing a
+sample mean as large as $604.72$, or larger, over $790$ days is only
+about $0.1\%$. That is below the conventional threshold $\alpha = 0.05$,
+so reject $H_0$ and conclude that the evidence favors a daily
+collision rate genuinely above $602$.
+
+::: callout-warning
+## What rejection does and does not mean
+
+Rejecting $H_0$ does not say $\lambda$ is *far* above $602$, nor does it
+say we are certain: at level $\alpha = 0.05$ we would wrongly reject a
+true null one time in twenty. And a $p$-value is emphatically not the
+probability that $H_0$ is true; it is a probability computed assuming
+$H_0$ is true. The Bayesian chapters take up the question $H_0$ pretends
+to answer ("how probable is the null given the data?") directly, and we
+will see the two frameworks can disagree.
+:::
+
+The picture is consistent with everything we built earlier. The
+confidence and credible intervals already placed $\lambda$ a little
+above $602$, so it is no surprise that a test of $\lambda = 602$ against
+$\lambda > 602$ comes out rejecting. What the test adds is a *decision*
+with a controlled false-positive rate, and, through the Neyman–Pearson
+and UMP results, the assurance that, among all level-$\alpha$ tests of
+this one-sided question, no other test detects a true increase more
+often than this one. In the next chapter we relax the assumption that
+the alternative is one-sided and develop the **generalized likelihood
+ratio test**, which handles a two-sided alternative
+$H_A: \lambda \ne \lambda_0$ and whose null distribution is governed by
+Wilks' theorem.

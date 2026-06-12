@@ -1,0 +1,213 @@
+---
+title: "The Sampling Distribution"
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+#| echo: false
+library(tidyverse)
+x      <- read_csv("data/nyc_collisions.csv")$count
+n      <- length(x)
+x.bar  <- mean(x)
+sum.x  <- sum(x)
+```
+
+The last two chapters each produced a single number. Maximum likelihood
+gave us $\hat\lambda_{\mathrm{MLE}} = \bar x = 604.7241$, and the
+Bayesian posterior mean gave us $m(x) = E[\lambda \mid X] = 604.6538$,
+almost the same value because our prior was deliberately vague. But a
+single estimate, by itself, tells us nothing about how much to *trust*
+it. We collected one data set; had the same NYC traffic been a slightly
+different roll of the dice, we would have gotten a slightly different
+$\bar x$. The natural next question is: how much would our estimate have
+wobbled?
+
+To answer that we have to stop thinking of $\hat\lambda$ as a number and
+start thinking of it as a **random variable**. The course is careful
+about this distinction. The *estimate* $\frac1n\sum_i x_i$ is the recipe
+evaluated on our one data set, while the *estimator* $\frac1n\sum_i X_i$
+is the recipe regarded as a function of the random sample, before the
+data are seen. An estimator, being a random variable, has a
+distribution. That distribution is the subject of this chapter, and it
+is the object on which the rest of the book is built: bias, variance,
+the Cramér–Rao bound, asymptotic normality, and confidence intervals are
+all statements about its center, its spread, and its shape.
+
+## The distribution of an estimator
+
+::: {#def-sampling-distribution}
+## Sampling distribution
+
+Fix a model $X_1, \dots, X_n \sim \text{Poisson}(\lambda)$ and an
+estimator $\hat\lambda = \hat\lambda(X_1, \dots, X_n)$, any function of
+the sample. Because the sample is random, $\hat\lambda$ is a random
+variable. Its distribution, induced by drawing the data repeatedly from
+the model at a fixed $\lambda$, is the **sampling distribution** of
+$\hat\lambda$.
+:::
+
+The phrase to hold onto is "across repeated data sets". Imagine running
+the world over and over: each repetition draws a fresh sample
+$X_1, \dots, X_n$ from $\text{Poisson}(\lambda)$, and each repetition
+yields one value of the estimator. Collect all those values into a
+histogram and you are looking at the sampling distribution. Everything
+we will ask of an estimator is a property of that histogram:
+
+-   its **center** relative to the true $\lambda$ is the **bias**
+    (@sec-bias-preview);
+-   its **spread** is the **variance**;
+-   its **shape**, for large $n$, turns out to be approximately
+    **normal**.
+
+For the Poisson MLE the center and spread are even available in closed
+form (we will show in the next chapter that $E[\bar X] = \lambda$ and
+$\mathrm{Var}(\bar X) =
+\lambda / n$), but the point of *this* chapter is that you do not need
+the algebra to *see* the distribution. You can simply simulate it.
+
+::: callout-note
+## Why "sampling", not "Bayesian"
+
+The sampling distribution is a thoroughly frequentist object: $\lambda$
+is held fixed and the **data** are random. This is the mirror image of
+the Bayesian posterior of the last chapter, where the data were fixed
+(we conditioned on the $790$ days we actually saw) and $\lambda$ was
+random. Same two ingredients, opposite roles, a contrast worth keeping
+in mind as the book proceeds.
+:::
+
+## Simulating the sampling distribution
+
+We cannot rerun New York City's traffic, but we can do the next best
+thing: pretend the true rate is our best estimate $\lambda = \bar x$,
+and let the computer generate thousands of alternate data sets from
+$\text{Poisson}(\bar x)$. For each simulated data set we recompute the
+estimator. The resulting collection of values is a Monte-Carlo
+approximation to the sampling distribution, and the approximation is as
+good as we like, simply by running more repetitions.
+
+The cell below does exactly this. It draws `replicate(10000, …)`
+independent data sets of size $n = 790$, and on each one it recomputes
+the MLE $\bar x^{*}$ (the star marks a value from a *simulated* sample)
+and, for comparison, the Bayesian posterior mean. Then it overlays the
+two histograms. Try changing `lambda` to a different rate, or shrinking
+`n`, and re-run: the centre stays near the true rate, but the spread
+visibly grows as $n$ shrinks.
+
+```{webr-r}
+
+n     <- 790
+x.bar <- 604.7241        
+lambda <- x.bar          # change this to see the distribution recentre
+
+alpha <- 5
+beta  <- 0.1
+
+estimates <- replicate(10000, {
+  x.star <- rpois(n, lambda = lambda)  
+  mle    <- mean(x.star)               
+  bayes  <- (alpha + sum(x.star)) / (beta + n)  
+  c(MLE = mle, Bayes = bayes)
+})
+
+
+hist(estimates["MLE", ], breaks = 30, freq = FALSE,
+     col = rgb(0, 0, 1, 0.4), border = "white",
+     main = "Sampling distribution of the MLE and the Bayes estimate",
+     xlab = "estimate of lambda")
+hist(estimates["Bayes", ], breaks = 30, freq = FALSE,
+     col = rgb(1, 0, 0, 0.4), border = "white", add = TRUE)
+abline(v = lambda, lty = 2, lwd = 2)    # the true rate
+legend("topright", fill = c(rgb(0, 0, 1, 0.4), rgb(1, 0, 0, 0.4)),
+       legend = c("MLE", "Bayes"), bty = "n")
+```
+
+What the picture shows is the punchline of the chapter. Both histograms
+are bell-shaped, both are centered almost exactly on the dashed line at
+the true $\lambda$, and the two are nearly indistinguishable. That last
+fact is the payoff of using a vague prior: with
+$\text{Gamma}(\alpha = 5,\ \beta = 0.1)$ and $n = 790$ days of data, the
+prior contributes the equivalent of a tenth of a day's worth of
+evidence, so the posterior mean $\frac{\alpha + \sum X_i}{\beta + n}$ is
+essentially $\bar X$ scaled by $\frac{n}{\beta + n}
+\approx 0.99987$. The Bayes estimate is shifted by a whisker toward the
+prior mean of $\alpha/\beta = 50$, but at this sample size the shift is
+far too small to see.
+
+::: callout-note
+## What the simulation is and is not telling us
+
+The histogram is the sampling distribution *evaluated at*
+$\lambda = \bar x$, not at the true (unknown) rate: we do not know the
+true rate, so we plug in our best estimate. This is the same "plug-in"
+move we will make again for confidence intervals and for the parametric
+bootstrap. It is legitimate precisely because, as the next chapters
+show, the sampling distribution depends on $\lambda$ only smoothly, and
+near the truth the picture barely changes.
+:::
+
+## Spread shrinks with the sample size {#sec-bias-preview}
+
+The single most important visual feature of the sampling distribution is
+that it gets **narrower as** $n$ grows. We can make this quantitative
+even before deriving the variance formula in the next chapter: just
+measure the spread of the simulated MLEs at several sample sizes. The
+static cell below does so for a small grid of $n$ and reports the Monte
+Carlo standard deviation of $\bar x^{*}$ alongside the theoretical value
+$\sqrt{\lambda/n}$ we are about to prove.
+
+```{r}
+#| label: spread-shrinks
+set.seed(1)
+lambda0 <- x.bar
+grid.n  <- c(50, 200, 790, 3000)
+
+tibble(n = grid.n) |>
+  mutate(
+    sim.sd   = map_dbl(n, \(nn) sd(replicate(2000, mean(rpois(nn, lambda0))))),
+    theory.sd = sqrt(lambda0 / n)
+  )
+```
+
+The simulated spread tracks $\sqrt{\lambda/n}$ closely, and both fall as
+$n$ rises: at $n = 790$ the theory gives a standard deviation of
+$\sqrt{\lambda/n} \approx 0.875$ collisions per day, and the simulated
+standard deviation in the table sits right alongside it, which is why
+our estimate of $604.72$ is so precise. This $1/\sqrt{n}$ shrinkage is
+the engine behind every result that follows. It is what makes the MLE
+**consistent**: the estimator piles up ever more tightly around the
+truth, so $\hat\lambda \to \lambda$ as $n \to \infty$, and it is the
+rate that reappears, scaled away, when we state asymptotic normality as
+$\sqrt{n}(\hat\lambda - \lambda_0) \Rightarrow N(0, \lambda_0)$.
+
+::: {.callout-tip collapse="true"}
+## Why $\sqrt{n}$ and not $n$?
+
+Variances of independent quantities add. Summing $n$ independent counts
+multiplies the variance by $n$; dividing the sum by $n$ to form the mean
+divides the variance by $n^2$. The net effect is a variance of order
+$1/n$, hence a *standard deviation* (the spread you see on the
+histogram's horizontal axis) of order $1/\sqrt{n}$. To halve the width
+of the sampling distribution you must *quadruple* the data. We re-derive
+$\mathrm{Var}(\bar X) =
+\lambda/n$ carefully, term by term, at the start of the next chapter.
+:::
+
+## From picture to theory
+
+We now have a concrete object, a histogram of an estimator over repeated
+samples, and a handful of features we can read off it: it is centered
+near the truth, its spread is about $\sqrt{\lambda/n}$, and its shape is
+bell-like. The chapters ahead make each of these precise in turn. **Bias
+and variance** pin down the center and spread exactly. **Fisher
+information and the Cramér–Rao bound** ask how *small* the spread can
+possibly be, and show the MLE achieves that floor. **Asymptotic
+normality** explains the bell shape. And **confidence intervals** turn
+the spread into an honest statement of uncertainty about $\lambda$.
+Everything downstream is, at bottom, a careful description of the
+histogram you just simulated.

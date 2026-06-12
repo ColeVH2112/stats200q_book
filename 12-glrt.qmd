@@ -1,0 +1,290 @@
+---
+title: "The Generalized Likelihood Ratio Test"
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+#| echo: false
+library(tidyverse)
+x      <- read_csv("data/nyc_collisions.csv")$count
+n      <- length(x)
+x.bar  <- mean(x)
+sum.x  <- sum(x)
+```
+
+The previous chapter built a test of $H_0:\lambda=\lambda_0$ against the
+one-sided alternative $H_A:\lambda>\lambda_0$ from scratch, by writing
+down the likelihood ratio with the alternative on top and reducing it to
+"reject when $\sum x_i$ is large." That worked because we had a *simple*
+alternative in mind: a single competing rate, or a tidy family of them
+all on one side of $\lambda_0$. But what if the alternative is just
+"anything but $\lambda_0$"? There is no single $\lambda_A$ to put on top
+of the ratio, so the Neyman–Pearson recipe does not apply directly.
+
+The **generalized likelihood ratio test** (GLRT) handles exactly this
+case. Instead of a fixed alternative rate, it asks: how much better does
+the data fit under the best possible $\lambda$, the MLE, than under the
+null value $\lambda_0$? If the best fit is only a little better, the
+data are consistent with $H_0$; if it is dramatically better, we reject.
+This is the natural extension of everything we have done so far, because
+the "best possible $\lambda$" is precisely the maximum likelihood
+estimate from [the chapter on maximum likelihood](01-mle.qmd). We keep
+testing the same NYC question, is the daily collision rate really
+$\lambda_0 = 602$, but now against a two-sided alternative.
+
+## From a fixed alternative to the maximized likelihood
+
+In the hypothesis-testing chapter the alternative was one-sided. Here we
+test the null against everything else: $$
+H_0:\theta=\theta_0, \qquad H_A:\theta\neq\theta_0.
+$$ Because the alternative is now composite (it is the whole parameter
+space minus the single point $\theta_0$), we cannot point to one $f_A$.
+The generalized likelihood ratio replaces that one alternative density
+with the likelihood *maximized over all* $\theta$, which is the
+likelihood evaluated at the MLE.
+
+::: {#def-glrt}
+## Generalized likelihood ratio
+
+The **generalized likelihood ratio statistic** for testing
+$H_0:\theta=\theta_0$ is $$
+\Lambda = \frac{\max_\theta L_X(\theta)}{L_X(\theta_0)}
+        = \frac{L_X(\hat\lambda_{\mathrm{MLE}})}{L_X(\lambda_0)},
+$$ and the GLRT rejects $H_0$ when $\Lambda \ge c$ for a threshold $c$
+chosen to control the Type I error rate.
+:::
+
+Since $\hat\lambda_{\mathrm{MLE}}$ maximizes the likelihood, the
+numerator is at least as large as the denominator, so $\Lambda \ge 1$
+always. The question is whether it is large enough, far enough above
+$1$, to be surprising under $H_0$. A value near $1$ says the null rate
+fits almost as well as the best rate; a large value says the best rate
+fits far better, which is evidence against $H_0$.
+
+For our Poisson model the ratio simplifies the same way the simple
+likelihood ratio did in the last chapter, with
+$\hat\lambda_{\mathrm{MLE}}$ standing in for $\lambda_A$: $$
+\Lambda
+  = \frac{\displaystyle\prod_i \frac{\hat\lambda_{\mathrm{MLE}}^{\,x_i} e^{-\hat\lambda_{\mathrm{MLE}}}}{x_i!}}
+         {\displaystyle\prod_i \frac{\lambda_0^{\,x_i} e^{-\lambda_0}}{x_i!}}
+  = \left(\frac{\hat\lambda_{\mathrm{MLE}}}{\lambda_0}\right)^{\sum x_i}
+    e^{-n(\hat\lambda_{\mathrm{MLE}} - \lambda_0)} .
+$$ The factorials cancel, leaving a clean closed form for $\Lambda$.
+
+## Reducing the log statistic
+
+As always it is easier to work on the log scale. Taking logs of the
+rejection rule $\Lambda \ge c$ gives $\log\Lambda \ge \log c =: \log k$:
+$$
+\log\Lambda
+  = \sum x_i \cdot \log\!\left(\frac{\hat\lambda_{\mathrm{MLE}}}{\lambda_0}\right)
+    - n\big(\hat\lambda_{\mathrm{MLE}} - \lambda_0\big) \ge \log k .
+$$ Now substitute the Poisson MLE
+$\hat\lambda_{\mathrm{MLE}} = \bar X = \tfrac{1}{n}\sum x_i$, which lets
+us write everything in terms of the sufficient total $\sum x_i$.
+
+::: {.callout-tip collapse="true"}
+## Derivation: reducing $\log\Lambda$ to a function of $\sum x_i$
+
+Substituting $\hat\lambda_{\mathrm{MLE}} = \tfrac{\sum x_i}{n}$, $$
+\log\Lambda
+  = \sum x_i \cdot \log\!\left(\frac{\tfrac{\sum x_i}{n}}{\lambda_0}\right)
+    - n\!\left(\frac{\sum x_i}{n} - \lambda_0\right).
+$$ The second term is $-\big(\sum x_i - n\lambda_0\big)$. Expanding the
+logarithm with
+$\log\!\big(\tfrac{\sum x_i / n}{\lambda_0}\big) = \log(\sum x_i) - \log(n\lambda_0)$,
+$$
+\log\Lambda
+  = \sum x_i\big(\log(\textstyle\sum x_i) - \log(n\lambda_0)\big)
+    - \sum x_i + n\lambda_0 .
+$$ Collecting the three terms that carry a factor of $\sum x_i$, $$
+\log\Lambda
+  = \big[\,\sum x_i \cdot \log(\textstyle\sum x_i) - \sum x_i \cdot \log(n\lambda_0) - \sum x_i\,\big]
+    + n\lambda_0 .
+$$ Factoring out the common $\sum x_i$ from the bracket gives the
+compact form below.
+:::
+
+$$
+\log\Lambda
+  = \sum x_i\Big(\log\big(\textstyle\sum x_i\big) - \log(n\lambda_0) - 1\Big) + n\lambda_0 .
+$$
+
+This does not collapse into a recognizable distribution the way the
+one-sided test did, where "reject when $\sum x_i > c$" had an exact
+Poisson reference distribution. We have a statistic but no obvious way
+to choose the threshold $c$. This is exactly the situation Wilks'
+theorem was built for.
+
+## Wilks' theorem and the $\chi^2$ reference
+
+The deep result that rescues us is that, for large $n$, twice the log
+generalized likelihood ratio has an (approximate) chi-squared
+distribution under $H_0$ — regardless of the messy form of the statistic
+itself. This is **Wilks' theorem**.
+
+::: {#thm-wilks}
+## Wilks' theorem
+
+Under $H_0:\theta=\theta_0$, as $n\to\infty$, $$
+2\log\Lambda
+  = 2\log\frac{\max_\theta L_X(\theta)}{L_X(\theta_0)}
+  \;\overset{\cdot}{\sim}\; \chi^2_{\mathrm{df}},
+$$ where the degrees of freedom equal the number of free parameters
+fixed by the null. For a single parameter $\lambda$ pinned to one value
+$\lambda_0$, $\mathrm{df}=1$, so
+$2\log\Lambda \overset{\cdot}{\sim} \chi^2_1$.
+:::
+
+::: callout-note
+## Why $\chi^2$, and why twice the log
+
+The factor of two and the chi-squared limit are not arbitrary. Near its
+maximum the log-likelihood is approximately a downward parabola, so
+$2\log\Lambda$ is approximately the squared, information-scaled distance
+between $\hat\lambda_{\mathrm{MLE}}$ and $\lambda_0$, and from the
+asymptotic normality of the MLE that scaled distance is approximately
+standard normal under $H_0$. The square of a standard normal is exactly
+a $\chi^2_1$ random variable, which is where the one degree of freedom
+comes from. The same Fisher-information geometry that gave us the
+confidence interval gives us this test.
+:::
+
+The test is therefore: reject $H_0$ at level $\alpha$ when
+$2\log\Lambda$ exceeds the upper-$\alpha$ critical value of the
+$\chi^2_1$ distribution, $$
+2\Big[\,\sum x_i\Big(\log\big(\textstyle\sum x_i\big) - \log(n\lambda_0) - 1\Big) + n\lambda_0\Big]
+  \;\ge\; \chi^2_{1,\,1-\alpha},
+$$ where $\chi^2_{1,\,1-\alpha}$ is obtained in R with
+`qchisq(1 - alpha, 1)`. At the conventional $\alpha = 0.05$ the cutoff
+is $\chi^2_{1,\,0.95} \approx
+3.841$.
+
+## Applying the GLRT to the collision data
+
+We now run the test on the NYC counts. The null rate is
+$\lambda_0 = 602$, the same value used in the previous chapter, and the
+data summaries are the familiar $n = 790$, $\sum x_i = 477{,}732$, and
+$\bar x = 604.7241$. We compute $2\log\Lambda$ from the reduced formula
+and compare it to the $\chi^2_1$ cutoff.
+
+```{r}
+#| label: glrt-decision
+lambda.naught <- 602
+
+chi    <- qchisq(0.95, 1)
+thresh <- 2 * (sum.x * log(x.bar / lambda.naught) - n * (x.bar - lambda.naught))
+
+reject <- thresh >= chi
+c(stat = thresh, cutoff = chi, reject = reject)
+```
+
+Here $2\log\Lambda = 9.723$, which is compared against the cutoff
+$\chi^2_{1,\,0.95} \approx
+3.841$. Because the statistic exceeds the cutoff, we reject $H_0$ at the
+$5\%$ level: even allowing the alternative to be any rate at all, the
+best-fitting $\lambda$ explains the data significantly better than
+$\lambda_0 = 602$ does. The observed mean of $\bar x = 604.72$ sits far
+enough above $602$, given $n = 790$ days of data, that a true rate of
+exactly $602$ is implausible. The $p$-value attached to this decision is
+the upper tail of the $\chi^2_1$ beyond the statistic, $0.00182$.
+
+::: callout-note
+## The GLRT agrees with the one-sided test
+
+This is reassuring rather than surprising. In the previous chapter the
+one-sided test rejected $H_0$ because $\bar x > 602$ by a margin large
+relative to the sampling noise $\sqrt{\lambda_0/n}$. The two-sided GLRT
+measures essentially the same discrepancy, just squared and scaled into
+$\chi^2_1$ units. The two tests are different lenses on the same
+evidence, and here they point the same way.
+:::
+
+## The power curve
+
+A test is only as good as its ability to *detect* departures from the
+null when they are real. The probability of (correctly) rejecting $H_0$,
+viewed as a function of the true rate $\lambda$, is the **power curve**.
+Recall the Type I and Type II vocabulary from the hypothesis-testing
+chapter: the Type I error rate is
+$\alpha = \mathbb{P}_0(\text{reject }H_0)$, the Type II error rate is
+$\beta$, and the power is $1-\beta$. The power curve traces $1-\beta$
+across alternatives, except at the null value itself, where its height
+is by definition $\alpha$.
+
+We can read the curve off by simulation: for each candidate true rate
+$\lambda$, generate many data sets from $\text{Poisson}(\lambda)$, run
+the GLRT on each, and record the fraction rejected.
+
+::: callout-warning
+## A separate, illustrative example, not the NYC test
+
+To keep the picture readable, the simulation below uses a small toy
+problem with $\lambda_0 = 15$, samples of size $20$, and a grid of true
+rates from $10$ to $20$. This is *deliberately* a different scale from
+the NYC analysis (where $\lambda_0 = 602$ and $n = 790$); it is only an
+illustration of the *shape* of a power curve, not a test of the
+collision data. With the real NYC sample size the curve would be far
+steeper.
+:::
+
+The block below is interactive. Try lowering the sample size from $20$,
+or shrinking the gap between the grid points and $\lambda_0$, and watch
+the curve flatten. Smaller samples and nearer alternatives are harder to
+detect.
+
+```{webr-r}
+lambda.naught <- 15
+m             <- 20         
+chi           <- qchisq(0.95, 1)
+
+grid    <- seq(10, 20, by = 1)
+results <- numeric(length(grid))
+
+for (i in seq_along(grid)) {
+  lambda.alt <- grid[i]
+  rejects <- replicate(2000, {
+    sim <- rpois(m, lambda.alt)
+    s   <- sum(sim)
+    stat <- 2 * (s * log((s / m) / lambda.naught) - m * (s / m - lambda.naught))
+    stat >= chi
+  })
+  results[i] <- mean(rejects)
+}
+
+plot(grid, results, type = "b", pch = 16,
+     xlab = "true lambda", ylab = "rejection rate (power)",
+     ylim = c(0, 1))
+abline(v = lambda.naught, lty = 2)  
+abline(h = 0.05, lty = 3)       
+```
+
+Two features of this curve are worth naming. At the null value
+$\lambda = \lambda_0 = 15$ the dashed vertical line crosses the curve
+near the horizontal $0.05$ line: there, the "rejection rate" *is* the
+Type I error rate $\alpha$, because rejecting when $H_0$ is true is
+exactly a Type I error, and a well-calibrated $5\%$ test should sit near
+$0.05$. Away from $\lambda_0$ the height is the **power** $1-\beta$, the
+chance of correctly detecting that the rate is not $\lambda_0$. The
+curve dips to its minimum at $\lambda_0$ and rises toward $1$ as the
+true rate moves away in either direction — a two-sided test gains power
+from departures on *both* sides, which is the whole point of having
+replaced the one-sided alternative with $\theta\neq\theta_0$.
+
+::: callout-note
+## Sample size and the steepness of the curve
+
+The toy curve climbs gently because each data set has only $m=20$
+observations. With the NYC sample size of $n = 790$, the GLRT can
+resolve a difference as small as $\bar x - \lambda_0 = 2.72$ collisions
+per day into a decisive rejection, which is precisely what happened
+above. More data sharpens the power curve into a near step at
+$\lambda_0$, so that even tiny departures are caught almost surely. This
+is the testing-side echo of the shrinking sampling variance $\lambda/n$
+that has driven the whole book.
+:::

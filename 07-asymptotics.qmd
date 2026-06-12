@@ -1,0 +1,224 @@
+---
+title: "Asymptotic Normality of the MLE"
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+#| echo: false
+library(tidyverse)
+x      <- read_csv("data/nyc_collisions.csv")$count
+n      <- length(x)
+x.bar  <- mean(x)
+sum.x  <- sum(x)
+```
+
+The previous chapters pinned down the MLE
+$\hat\lambda_{\mathrm{MLE}} = \bar X$ as a single *point*: we know it is
+unbiased, that its variance is $\lambda/n$, and, through the Cramér–Rao
+bound, that no unbiased estimator can do better. What we have not yet
+described is the shape of its sampling distribution. Knowing the center
+($\lambda$) and the spread ($\lambda/n$) is not enough to make a
+probability statement such as "with 95% chance the estimate lands within
+so-many collisions of the truth"; for that we need the whole
+distribution. This chapter supplies it. The remarkable fact, and the
+reason almost every estimate you will ever read comes with a "$\pm$"
+attached, is that for large $n$ the MLE is approximately normal, with a
+variance set entirely by the Fisher information.
+
+This is the bridge between the abstract machinery of @def-fisher and the
+practical intervals of the next chapter. Once we know $\hat\lambda$ is
+approximately $N(\lambda_0, \lambda_0/n)$, the confidence interval
+almost writes itself.
+
+## The sampling distribution of the MLE, by simulation
+
+Before deriving anything, let us look. The sampling distribution of
+$\hat\lambda$ is the distribution of the estimator across repeated data
+sets drawn from the model, exactly the object we named in
+@def-sampling-distribution. We can draw it directly: generate many
+synthetic two-year stretches of NYC collision data from a Poisson with
+rate $\lambda_0$, recompute the MLE on each, and histogram the results.
+We take $\lambda_0 = \bar x$ so the simulation matches our data.
+
+Try changing `lambda0` or, more instructively, `n`: as the sample size
+grows the histogram should both narrow (variance $\lambda_0/n$ shrinks)
+and look ever more like a bell curve.
+
+```{webr-r}
+n       <- 790
+lambda0 <- 604.7241
+
+lambda.hats <- replicate(10000, {
+  x.sim <- rpois(n, lambda = lambda0)
+  mean(x.sim)   
+})
+
+hist(lambda.hats, breaks = 50, freq = FALSE,
+     main = "Sampling distribution of the MLE",
+     xlab = "lambda.hat")
+```
+
+Even at $n = 790$ the histogram is already strikingly symmetric and
+bell-shaped, centered on $\lambda_0$. That is not a coincidence of the
+Poisson; it is the central limit theorem at work on the average
+$\bar X$. The rest of the chapter makes the bell curve precise.
+
+## The score and curvature of a single observation
+
+The asymptotic argument is cleanest if we work one observation at a time
+and then scale up by $n$. Recall the per-observation log-likelihood for
+$X_1 \sim \text{Poisson}(\lambda)$ is
+$\ell_{X_1}(\lambda) = X_1 \log\lambda - \lambda - \log(X_1!)$. Its
+score, the derivative with respect to $\lambda$, is $$
+\ell'_{X_1}(\lambda) = \frac{X_1}{\lambda} - 1 .
+$$
+
+Differentiating once more gives the curvature, and taking the negative
+expectation recovers the single-observation Fisher information
+$I_{X_1}(\lambda)$ from @def-fisher:
+
+::: {.callout-tip collapse="true"}
+## Derivation of $-E[\ell''_{X_1}(\lambda)] = 1/\lambda$
+
+The second derivative of the per-observation log-likelihood is $$
+\ell''_{X_1}(\lambda) = -\frac{X_1}{\lambda^2}.
+$$ Taking expectations under the true rate $\lambda$ and using
+$E[X_1] = \lambda$, $$
+-E\big[\ell''_{X_1}(\lambda)\big]
+  = -E\!\left[-\frac{X_1}{\lambda^2}\right]
+  = \frac{E[X_1]}{\lambda^2}
+  = \frac{\lambda}{\lambda^2}
+  = \frac{1}{\lambda}.
+$$
+:::
+
+$$
+I_{X_1}(\lambda) = -E\big[\ell''_{X_1}(\lambda)\big] = \frac{1}{\lambda},
+\qquad\text{so}\qquad
+n\,I_{X_1}(\lambda) = \frac{n}{\lambda}.
+$$
+
+This is the same $I_{X_1}(\lambda) = 1/\lambda$ we computed in
+@def-fisher, arrived at here purely through the curvature
+$-E[\ell''_{X_1}]$. The quantity that will govern the spread of
+$\hat\lambda$ is the total information
+$n\,I_{X_1}(\lambda) = n/\lambda$: more observations, or a smaller rate,
+means a sharper peak in the log-likelihood and a more precise estimate.
+
+::: callout-note
+## Why a single observation suffices
+
+Because the observations are independent and identically distributed,
+the full-sample log-likelihood is a sum,
+$\ell(\lambda) = \sum_{i=1}^n \ell_{X_i}(\lambda)$. Its curvature is
+therefore the sum of the per-observation curvatures, and the full-sample
+information is $n$ times the single-observation information
+$I_{X_1}(\lambda)$. This is why we only ever have to compute one Fisher
+information by hand and then multiply by $n$.
+:::
+
+## Asymptotic normality
+
+The general theorem of maximum likelihood says that, under mild
+regularity conditions, a first-order Taylor expansion of the score
+around the truth turns the MLE into a scaled average of the
+per-observation scores, to which the central limit theorem applies. The
+single-observation score has mean zero and variance equal to
+$I_{X_1}(\lambda_0)$, so the limiting normal has variance
+$1/I_{X_1}(\lambda_0)$. For the Poisson, where
+$I_{X_1}(\lambda_0) = 1/\lambda_0$, that reciprocal is simply
+$\lambda_0$.
+
+::: {#thm-asymptotic-normality}
+## Asymptotic normality of the MLE
+
+Let
+$X_1, \dots, X_n \overset{\text{iid}}{\sim} \text{Poisson}(\lambda_0)$
+with MLE $\hat\lambda_{\mathrm{MLE}} = \bar X$. Then, as $n \to \infty$,
+$$
+\sqrt{n}\,\big(\hat\lambda_{\mathrm{MLE}} - \lambda_0\big)
+  \;\Rightarrow\; N\!\left(0,\ \frac{1}{I_{X_1}(\lambda_0)}\right)
+  = N\big(0,\ \lambda_0\big),
+$$ where $\Rightarrow$ denotes weak convergence (convergence in
+distribution). Equivalently, for large $n$ the estimator is
+approximately normal, $$
+\hat\lambda_{\mathrm{MLE}} \;\overset{\cdot}{\sim}\; N\!\left(\lambda_0,\ \frac{\lambda_0}{n}\right).
+$$
+:::
+
+A few things are worth saying out loud. First, the limit on the left is
+a statement about $\sqrt{n}(\hat\lambda - \lambda_0)$, not about
+$\hat\lambda$ itself: we have to re-scale by $\sqrt{n}$ to keep the
+variance from collapsing to zero, because $\hat\lambda$ is *consistent*
+and piles up on $\lambda_0$ as $n$ grows. Second, the variance of the
+limit is $\lambda_0$ (not the unwieldy $1/(1/\lambda_0)$) once we
+substitute the Poisson information. Third, the symbol between the two
+sides is the double arrow $\Rightarrow$ for weak convergence, not a
+tilde: $\hat\lambda$ does not equal a normal random variable, it only
+converges in distribution to one. The approximate form
+$\overset{\cdot}{\sim}$ records the same fact in the working notation we
+will actually use to build intervals.
+
+The asymptotic variance $\lambda_0/n$ is exactly the Cramér–Rao lower
+bound from @thm-crlb. So the MLE is not merely asymptotically normal: it
+is asymptotically efficient. Its limiting variance is the smallest the
+information inequality allows. The bell curve in our simulation is the
+narrowest bell curve any (asymptotically unbiased) estimator could have.
+
+## Overlaying the theoretical curve
+
+The cleanest way to see @thm-asymptotic-normality is to lay the
+predicted density on top of the simulated histogram. We draw the same
+$10{,}000$ MLEs as before, plot them on the density scale with
+`freq = FALSE`, and overlay the curve $N(\lambda_0, \lambda_0/n)$
+predicted by the theorem. Change `n` and watch how the normal curve
+tracks the histogram even more tightly as the sample grows, and how
+badly it fits if you shrink `n` to something small like $5$.
+
+```{webr-r}
+n       <- 790
+lambda0 <- 604.7241
+
+lambda.hats <- replicate(10000, {
+  x.sim <- rpois(n, lambda = lambda0)
+  mean(x.sim)
+})
+
+hist(lambda.hats, breaks = 50, freq = FALSE,
+     main = "MLE sampling distribution vs. asymptotic normal",
+     xlab = "lambda.hat")
+curve(dnorm(x, mean = lambda0, sd = sqrt(lambda0 / n)),
+      add = TRUE, lwd = 2)
+```
+
+The overlaid normal, centered at $\lambda_0$ with standard deviation
+$\sqrt{\lambda_0/n}$, sits almost exactly on the empirical histogram.
+This is the payoff of the whole chapter: a single closed-form curve,
+requiring nothing more than the estimate and the sample size, reproduces
+the entire sampling distribution of the MLE.
+
+To make that concrete for our own data, the asymptotic standard error of
+the estimate is $\sqrt{\hat\lambda/n}$, which we can compute once at
+build time so the number renders in the text.
+
+```{r}
+#| label: asymptotic-se
+lambda.hat <- x.bar
+se.hat     <- sqrt(lambda.hat / n)
+se.hat
+```
+
+With $\hat\lambda_{\mathrm{MLE}} = \bar x = 604.7241$ and $n = 790$
+days, the asymptotic standard error is
+$\sqrt{\hat\lambda/n} \approx 0.8749$ collisions per day. So
+@thm-asymptotic-normality tells us the daily-rate estimate is good to
+within roughly $\pm 1.75$ collisions (about two standard errors), a
+precision that follows entirely from the Fisher information and the
+sample size, with no further computation. In the next chapter we turn
+this normal approximation into an honest confidence interval, and
+compare it with the Bayesian credible interval built from the same data.

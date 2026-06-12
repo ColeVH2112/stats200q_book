@@ -1,0 +1,280 @@
+---
+title: "Confidence and Credible Intervals"
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+#| echo: false
+library(tidyverse)
+x      <- read_csv("data/nyc_collisions.csv")$count
+n      <- length(x)
+x.bar  <- mean(x)
+sum.x  <- sum(x)
+```
+
+A point estimate answers "what is our single best guess for $\lambda$?"
+but it says nothing about how much that guess could plausibly move if we
+ran the world again. The previous chapter showed that the MLE has a
+sampling distribution that is, for large $n$, approximately normal:
+$\hat\lambda \overset{\cdot}{\sim} N(\lambda_0,\ \lambda_0/n)$. That
+single fact is exactly what we need to turn a point estimate into an
+*interval* estimate, a range of values for $\lambda$ that is, in a sense
+we will make precise, consistent with the data. This chapter builds two
+such intervals from the frequentist side and one from the Bayesian side,
+and then shows that for our data set the three nearly coincide.
+
+The two schools answer subtly different questions. A **confidence
+interval** is a random interval that, across repeated data sets, covers
+the fixed unknown $\lambda$ a prescribed fraction of the time. A
+**credible interval** is an interval that, given the data we actually
+saw, contains $\lambda$ with a prescribed posterior probability. The
+first treats $\lambda$ as fixed and the interval as random; the second
+treats $\lambda$ as random and the data as fixed. With $n = 790$ days of
+NYC collision counts the two philosophies will land in almost the same
+place, a coincidence with a name that we get to at the end.
+
+## The confidence interval
+
+Everything we need follows from the asymptotic normality of the MLE
+(@thm-asymptotic-normality). Because the daily counts are
+$\text{Poisson}(\lambda)$, the single-observation Fisher information is
+$I_{X_1}(\lambda) = 1/\lambda$ (@def-fisher), so the full-sample
+information is $$
+n\,I_{X_1}(\lambda) = \frac{n}{\lambda},
+$$ and the asymptotic variance of the MLE is its reciprocal,
+$\lambda/n$. There are two standard ways to convert this into an
+interval, and the original derivation worked through both. They differ
+only in whether we plug the estimate $\hat\lambda$ into the standard
+error or carry the unknown $\lambda$ through the inequality exactly.
+
+### Plug-in (estimated information)
+
+The generic large-sample $95\%$ interval centers on the estimator and
+reaches out two standard errors in each direction, with the standard
+error obtained by *plugging the estimate into the Fisher information*:
+$$
+\hat\lambda \pm 2\sqrt{\dfrac{1}{n\,I_{X_1}(\hat\lambda)}}.
+$$ For the Poisson, $1/(n\,I_{X_1}(\hat\lambda)) = \hat\lambda/n$, so
+this becomes the clean expression $$
+\hat\lambda \pm 2\sqrt{\dfrac{\hat\lambda}{n}}.
+$$
+
+```{r}
+#| label: ci-plugin
+lambda.hat <- mean(x)
+se.plugin  <- sqrt(lambda.hat / n)
+ci.plugin  <- c(lambda.hat - 2 * se.plugin,
+                lambda.hat + 2 * se.plugin)
+ci.plugin
+```
+
+The plug-in interval is $\left(602.9742,\ 606.4739\right)$. Its width is
+just $4\sqrt{\hat\lambda/n} \approx 3.5$ collisions — narrow, because
+with 790 days the standard error $\sqrt{\hat\lambda/n} \approx
+0.875$ is tiny relative to the rate itself. What this means: if we
+repeated the two-year observation period many times, intervals built
+this way would trap the true $\lambda$ about $95\%$ of the time.
+
+### Exact-Fisher (the quadratic interval)
+
+The plug-in interval takes a shortcut: it evaluates the standard error
+at $\hat\lambda$ instead of at the true $\lambda$. We can avoid that
+approximation by keeping $\lambda$ in the denominator and solving the
+resulting inequality exactly. Start from the standardized MLE, which is
+asymptotically standard normal, $$
+\frac{\hat\lambda - \lambda}{\sqrt{\dfrac{1}{n\,I_{X_1}(\lambda)}}}
+= \frac{\hat\lambda - \lambda}{\sqrt{\lambda/n}} \overset{\cdot}{\sim} N(0,1),
+$$ and ask which values of $\lambda$ keep this quantity within $\pm 2$:
+$$
+-2 \le \frac{\hat\lambda - \lambda}{\sqrt{\lambda/n}} \le 2 .
+$$ Squaring and clearing the denominator turns this into a quadratic
+inequality in $\lambda$.
+
+::: {.callout-tip collapse="true"}
+## Derivation of the quadratic interval
+
+Squaring both sides of the two-sided bound and multiplying through by
+$\lambda/n$, $$
+\frac{(\hat\lambda - \lambda)^2}{\lambda/n} \le 2^2
+\quad\Longrightarrow\quad
+(\hat\lambda - \lambda)^2 \le \frac{4\lambda}{n}.
+$$ Expanding the square and collecting terms in $\lambda$, $$
+\lambda^2 - 2\hat\lambda\,\lambda + \hat\lambda^2 - \frac{4\lambda}{n} \le 0
+\quad\Longrightarrow\quad
+\lambda^2 - \Big(2\hat\lambda + \tfrac{4}{n}\Big)\lambda + \hat\lambda^2 \le 0 .
+$$ The boundary of the interval is where this parabola (opening upward)
+equals zero, so we solve with the quadratic formula
+$x = \dfrac{-b \pm \sqrt{b^2 - 4ac}}{2a}$ using $a = 1$,
+$b = -(2\hat\lambda + \tfrac4n)$, $c = \hat\lambda^2$: $$
+\lambda = \frac{2\hat\lambda + \tfrac{4}{n} \pm
+  \sqrt{\big(2\hat\lambda + \tfrac{4}{n}\big)^2 - 4\hat\lambda^2}}{2}
+= \hat\lambda + \frac{2}{n} \pm \sqrt{\frac{4\hat\lambda}{n} + \frac{4}{n^2}} .
+$$
+:::
+
+The inequality holds between the two roots, giving the **exact-Fisher**
+interval $$
+\left[\ \hat\lambda + \frac{2}{n} - \sqrt{\frac{4\hat\lambda}{n} + \frac{4}{n^2}},
+\ \ \hat\lambda + \frac{2}{n} + \sqrt{\frac{4\hat\lambda}{n} + \frac{4}{n^2}}\ \right].
+$$ The interval is no longer symmetric about $\hat\lambda$: it is
+shifted up by $2/n$, which is the price of carrying the unknown
+$\lambda$ through honestly instead of freezing it at the estimate.
+
+```{r}
+#| label: ci-exact
+ci.exact <- (lambda.hat + 2 / n) +
+            c(-1, 1) * sqrt(4 * lambda.hat / n + 4 / n^2)
+ci.exact
+```
+
+This gives $\left(602.9768,\ 606.4764\right)$. With $n = 790$ the shift
+$2/n \approx 0.00253$ is negligible, so the exact and plug-in intervals
+are nearly identical. The discrepancy only matters when $n$ is small or
+$\lambda$ is large enough that the curvature of the standard error
+across the interval is non-trivial.
+
+The arithmetic here is light enough that you can explore it directly.
+The cell below recomputes both intervals; change `n` or `lambda.hat` and
+watch the interval widen as the sample shrinks (the width scales like
+$1/\sqrt{n}$) and the $2/n$ shift between the two intervals grow as $n$
+falls.
+
+```{webr-r}
+x.bar <- 604.7241
+n     <- 790
+
+lambda.hat <- x.bar
+se.plugin  <- sqrt(lambda.hat / n)
+
+ci.plugin <- c(lambda.hat - 2 * se.plugin,
+               lambda.hat + 2 * se.plugin)
+
+ci.exact  <- (lambda.hat + 2 / n) +
+             c(-1, 1) * sqrt(4 * lambda.hat / n + 4 / n^2)
+
+rbind(plugin = ci.plugin, exact = ci.exact)
+```
+
+## The credible interval
+
+The Bayesian interval comes for free from the posterior we derived
+earlier. With the standard Gamma prior
+($\text{Gamma}(\alpha = 5,\ \beta = 0.1)$, deliberately vague so that
+the data dominate), the posterior is again Gamma (conjugacy), $$
+\lambda \mid X \sim \text{Gamma}\big(\alpha + \textstyle\sum x_i,\ \beta + n\big),
+$$ with posterior mean and variance $$
+m(x) = E[\lambda \mid X] = \frac{\alpha + \sum x_i}{\beta + n},
+\qquad
+\mathrm{Var}(\lambda \mid X) = \frac{\alpha + \sum x_i}{(\beta + n)^2}.
+$$ A $95\%$ **credible interval** is any pair of values between which
+the posterior places probability $0.95$. There are two ways to report
+one, and it is worth being explicit about which, because the original
+derivation blurred them.
+
+A quick normal approximation centers on the posterior mean and reaches
+two posterior standard deviations either way, $$
+\frac{\alpha + \sum x_i}{\beta + n} \pm
+  2\sqrt{\frac{\alpha + \sum x_i}{(\beta + n)^2}},
+$$ which is convenient by hand. But the posterior is exactly
+$\text{Gamma}(\alpha + \sum
+x_i,\ \beta + n)$, so we can do better and read the interval straight
+off the Gamma quantiles. **The formula above is the normal
+approximation; the code below reports the exact equal-tailed Gamma
+interval**, which is what we quote.
+
+```{r}
+#| label: ci-bayes
+alpha <- 5
+beta  <- 0.1
+alpha.post <- alpha + sum.x
+beta.post  <- beta + n
+
+m.x      <- alpha.post / beta.post          # posterior mean
+ci.bayes <- qgamma(c(0.025, 0.975),
+                   shape = alpha.post,
+                   rate  = beta.post)
+ci.bayes
+```
+
+The exact credible interval is $\left(602.9404,\ 606.3696\right)$, and
+the posterior mean is $m(x) = 604.6538$, essentially equal to the MLE
+$\hat\lambda = \bar x = 604.7241$ because the prior contributes only
+$\alpha
+= 5$ pseudo-counts and $\beta = 0.1$ pseudo-days against the data's
+477,732 collisions over 790 days. What this means: given the data, there
+is a $95\%$ posterior probability that the true daily rate lies in this
+interval, a statement about $\lambda$, not about repeated sampling.
+
+You can rebuild the credible interval interactively below. Try
+tightening the prior (say `alpha <- 1000; beta <- 2`, a prior mean of
+500) to see the posterior, and hence the interval, get pulled toward the
+prior. Then loosen it again to watch the data reclaim control.
+
+```{webr-r}
+sum.x <- 477732
+n     <- 790
+alpha <- 5    
+beta  <- 0.1  
+
+alpha.post <- alpha + sum.x
+beta.post  <- beta + n
+
+m.x      <- alpha.post / beta.post
+ci.bayes <- qgamma(c(0.025, 0.975), shape = alpha.post, rate = beta.post)
+
+list(posterior.mean = m.x, credible.interval = ci.bayes)
+```
+
+## Why the three intervals agree
+
+It is no accident that the confidence interval and the credible interval
+land in nearly the same place. The reason has a name.
+
+::: callout-note
+## The Bernstein–von Mises phenomenon
+
+For a regular model and large $n$, the posterior distribution is
+approximately normal, centered at the MLE with variance equal to the
+inverse observed information, $$
+\lambda \mid X \;\overset{\cdot}{\sim}\; N\!\left(\hat\lambda,\ \frac{1}{n\,I_{X_1}(\hat\lambda)}\right)
+= N\!\left(\hat\lambda,\ \frac{\hat\lambda}{n}\right).
+$$ This is the **Bernstein–von Mises theorem**. Two consequences follow.
+First, the posterior mean converges to the MLE, $m(x) \to \hat\lambda$,
+so the Bayesian and frequentist point estimates merge. Second, the
+posterior spread matches the sampling variance of the MLE, so a $95\%$
+credible interval and a $95\%$ confidence interval cover the same range
+of $\lambda$. The prior washes out: with 790 days of data its
+$\alpha = 5$ pseudo-counts are a rounding error. This is why a Bayesian
+and a frequentist, who began from genuinely different questions, report
+almost the same interval here.
+:::
+
+We can see the agreement numerically by placing all three intervals side
+by side.
+
+```{r}
+#| label: ci-compare
+intervals <- rbind(
+  `plug-in CI`  = ci.plugin,
+  `exact CI`    = ci.exact,
+  `credible`    = ci.bayes
+)
+colnames(intervals) <- c("lower", "upper")
+round(intervals, 4)
+```
+
+All three intervals agree to within a fraction of a collision per day.
+The two confidence intervals differ only by the exact-Fisher shift
+$2/n \approx
+0.00253$, and the credible interval differs from them only by the
+vanishing pull of a vague prior. The lesson generalizes: when the model
+is regular and the sample is large, the school of inference you belong
+to barely changes the answer: it changes only the sentence you attach to
+it. The interesting divergences between the schools live where data are
+scarce or priors are sharp, and we will meet those when we turn to
+hypothesis testing.

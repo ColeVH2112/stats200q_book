@@ -1,0 +1,276 @@
+---
+title: "Fisher Information and the Cramér–Rao Lower Bound"
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+#| echo: false
+library(tidyverse)
+x      <- read_csv("data/nyc_collisions.csv")$count
+n      <- length(x)
+x.bar  <- mean(x)
+sum.x  <- sum(x)
+```
+
+In the previous chapter we found that the maximum likelihood estimator
+$\hat\lambda_{\mathrm{MLE}} = \bar X$ is unbiased with variance
+$\lambda/n$, while the posterior-mean (Bayes) estimate
+$m(x) = E[\lambda \mid X]$ is slightly biased but has a smaller
+variance. That left an obvious question hanging: how small can the
+variance of an unbiased estimator possibly be? Is $\lambda/n$ as good as
+it gets, or could some cleverer recipe squeeze the data harder and do
+better?
+
+The answer comes from a single quantity that measures how much a sample
+tells us about $\lambda$, the **Fisher information**, and from a
+remarkable inequality, the **Cramér–Rao lower bound**, which turns that
+quantity into a hard floor on the variance of every unbiased estimator.
+In this chapter we compute the Fisher information for our Poisson model,
+state the bound, and discover that the humble sample mean is not just
+*a* good estimator: among unbiased estimators it is the best one
+possible.
+
+## Fisher information
+
+The score $\ell'(\lambda)$ from the last chapter is the slope of the
+log-likelihood. At the true parameter value the log-likelihood is, on
+average, at its peak, so the expected score is zero. But its variability
+tells us how sharply the likelihood pins down $\lambda$. A score that
+swings wildly from sample to sample corresponds to a sharply curved
+log-likelihood, a well-determined peak, and therefore a lot of
+information. The Fisher information makes this precise.
+
+::: {#def-fisher}
+## Fisher information
+
+For a single observation $X_1$, the **Fisher information** about
+$\lambda$ is the variance of the score, equivalently the negative
+expected curvature of the log-likelihood: $$
+I_{X_1}(\lambda) = \mathrm{Var}\!\big(\ell'_{X_1}(\lambda)\big) = -E\big[\ell''_{X_1}(\lambda)\big].
+$$ Because the $n$ observations are independent, information adds, and
+the information in the full sample is $$
+n\,I_{X_1}(\lambda).
+$$
+:::
+
+The two expressions in the definition (the variance of the score and the
+negative expected second derivative) are equal under mild regularity
+conditions. Rather than take that on faith, we will verify it directly
+for the Poisson model and watch both roads arrive at the same
+destination.
+
+### Setting up the derivatives
+
+We start from the log-likelihood derived in @def-likelihood, $$
+\ell(\lambda) = \Big(\sum_{i=1}^n x_i\Big) \log \lambda - n\lambda - \sum_{i=1}^n \log(x_i!),
+$$ whose first two derivatives are the score and its slope: $$
+\ell'(\lambda) = \frac{\sum_{i=1}^n x_i}{\lambda} - n,
+\qquad
+\ell''(\lambda) = -\frac{\sum_{i=1}^n x_i}{\lambda^2}.
+$$
+
+To get the *single-observation* information we can read these off for
+$n = 1$: a single draw $X_1 \sim \text{Poisson}(\lambda)$ has
+per-observation score $\ell'_{X_1}(\lambda) = X_1/\lambda - 1$ and
+curvature $\ell''_{X_1}(\lambda) = -X_1/\lambda^2$. We will compute the
+full-sample versions and then divide by $n$, which is the same thing.
+
+### The variance of the score
+
+Since
+$E[\ell'(\lambda)] = E[\sum_i X_i]/\lambda - n = n\lambda/\lambda - n = 0$,
+the variance of the score is just its second moment, and only
+$\sum_i X_i$ is random:
+
+::: {.callout-tip collapse="true"}
+## Derivation: $\mathrm{Var}[\ell'(\lambda)]$
+
+$$
+\begin{aligned}
+\mathrm{Var}\big[\ell'(\lambda)\big]
+  &= \mathrm{Var}\!\left(\frac{\sum_{i=1}^n X_i}{\lambda} - n\right)
+   = \frac{1}{\lambda^2}\,\mathrm{Var}\!\left(\sum_{i=1}^n X_i\right) \\
+  &= \frac{1}{\lambda^2}\sum_{i=1}^n \mathrm{Var}(X_i)
+   = \frac{1}{\lambda^2}\, n\lambda
+   = \frac{n}{\lambda}.
+\end{aligned}
+$$ Here we used that the $X_i$ are independent (so the variance of the
+sum is the sum of the variances) and that for a Poisson,
+$\mathrm{Var}(X_i) = \lambda$.
+:::
+
+$$
+\mathrm{Var}\big[\ell'(\lambda)\big]
+  = \frac{1}{\lambda^2}\,\mathrm{Var}\!\left(\sum_{i=1}^n X_i\right)
+  = \frac{1}{\lambda^2}\, n\lambda
+  = \frac{n}{\lambda}.
+$$
+
+### The negative expected curvature
+
+Now the other road. The second derivative is linear in $\sum_i X_i$, so
+taking its expectation is immediate: $$
+-E\big[\ell''(\lambda)\big]
+  = -E\!\left[-\frac{\sum_{i=1}^n X_i}{\lambda^2}\right]
+  = \frac{E\big[\sum_{i=1}^n X_i\big]}{\lambda^2}
+  = \frac{n\lambda}{\lambda^2}
+  = \frac{n}{\lambda}.
+$$
+
+The two computations agree, as @def-fisher promised: $$
+\mathrm{Var}\big[\ell'(\lambda)\big] = -E\big[\ell''(\lambda)\big] = \frac{n}{\lambda}.
+$$
+
+::: {#prp-poisson-fisher}
+## Fisher information for the Poisson
+
+A single $\text{Poisson}(\lambda)$ observation carries information $$
+I_{X_1}(\lambda) = \frac{1}{\lambda},
+$$ so the full sample of $n$ independent observations carries
+$n\,I_{X_1}(\lambda) = n/\lambda$.
+:::
+
+What this means: information is inversely proportional to $\lambda$.
+Rare events (small $\lambda$) are individually very informative about
+the rate, while common events (large $\lambda$) each tell us
+proportionally less, but the information still piles up linearly in $n$,
+which is the reason large samples sharpen our estimates. For the NYC
+data, with $\bar x = 604.7241$ standing in for $\lambda$, each day
+carries information $1/\bar x \approx 0.001654$, and the full record of
+$n = 790$ days carries $n/\bar x \approx 1.3064$.
+
+```{r}
+#| label: fisher-info
+lambda.hat <- mean(x)
+I.X1   <- 1 / lambda.hat          #one observation
+I.full <- n / lambda.hat          #full sample
+c(per_obs = I.X1, full_sample = I.full)
+```
+
+You can feel the "information adds" principle directly: the score for
+the whole sample is the sum of the per-observation scores, and because
+they are independent their variances add. The cell below estimates the
+single-observation information $1/\lambda$ by simulating the
+per-observation score $X_1/\lambda - 1$ and taking its sample variance.
+Change `lambda` and watch the simulated variance track $1/\lambda$.
+
+```{webr-r}
+lambda <- 604.7241                # the NYC sample mean (try changing this)
+
+scores <- replicate(10000, {
+  x1 <- rpois(1, lambda = lambda)
+  x1 / lambda - 1       
+})
+
+var(scores)                       # should be close to 1 / lambda
+1 / lambda                        #single-obs Fisher information
+```
+
+## The Cramér–Rao lower bound
+
+The Fisher information is more than a curiosity: it sets an absolute
+floor on how precise any unbiased estimator can be. This is the content
+of the Cramér–Rao inequality, one of the central results of estimation
+theory.
+
+::: {#thm-crlb}
+## Cramér–Rao lower bound
+
+Under mild regularity conditions, every unbiased estimator $\hat\lambda$
+of $\lambda$ satisfies $$
+\mathrm{Var}(\hat\lambda) \;\ge\; \frac{1}{n\,I_{X_1}(\lambda)}.
+$$ For the Poisson model, where $n\,I_{X_1}(\lambda) = n/\lambda$, this
+reads $$
+\mathrm{Var}(\hat\lambda) \;\ge\; \frac{\lambda}{n}.
+$$
+:::
+
+The bound is exactly the reciprocal of the total Fisher information we
+just computed: the more information the sample carries, the smaller the
+variance an unbiased estimator *can* have. Now compare this floor with
+what we already know about the MLE. In the bias–variance chapter we
+found $$
+\mathrm{Var}(\hat\lambda_{\mathrm{MLE}}) = \mathrm{Var}(\bar X) = \frac{\lambda}{n},
+$$ which is precisely the Cramér–Rao bound. The MLE does not merely come
+close to the floor; it sits on it.
+
+::: {#cor-mle-efficient}
+## The MLE is the best unbiased estimator
+
+Because $\mathrm{Var}(\hat\lambda_{\mathrm{MLE}}) = \lambda/n$ equals
+the Cramér–Rao lower bound, no unbiased estimator of the Poisson rate
+can have a smaller variance. The sample mean is **efficient**: it is the
+minimum-variance unbiased estimator of $\lambda$.
+:::
+
+This is a strong statement. We compared two unbiased estimators in the
+last chapter, the sample mean $\bar X$ and the sample variance $S^2$,
+and saw that $\bar X$ had the smaller variance. The Cramér–Rao bound now
+explains why and how far that advantage extends: $\bar X$ is not just
+better than $S^2$, it is better than every conceivable unbiased
+estimator, because it already attains the information floor. There is no
+room left to improve.
+
+::: callout-note
+## What about the Bayes estimate?
+
+The Cramér–Rao bound is a statement about **unbiased** estimators, and
+the posterior-mean estimate $m(x) = E[\lambda \mid X]$ is biased, with
+bias $\frac{\alpha - \beta\lambda}{\beta + n}$. So the theorem simply
+does not apply to it, and there is no contradiction in the fact that its
+variance, $\frac{n\lambda}{(\beta+n)^2}$, is actually *smaller* than
+$\lambda/n$. Trading a little bias for reduced variance is a legitimate
+way to slip under the Cramér–Rao floor; the floor only constrains
+estimators that refuse to make that trade. We will see in the next
+chapter that the right way to weigh this trade-off is the mean squared
+error, which combines bias and variance into a single number.
+:::
+
+We can see the bound in action by simulating the sampling distribution
+of the MLE and comparing its variance to the Cramér–Rao floor
+$\lambda/n$. The cell below draws many samples, recomputes $\bar x^*$
+for each, and reports the empirical variance alongside the theoretical
+bound. Try increasing `n` and watch both the variance and the floor
+shrink in lockstep.
+
+```{webr-r}
+
+lambda <- 604.7241                #NYC rate (try changing this)
+n      <- 790                     #sample size (try increasing this)
+
+lambda.hats <- replicate(10000, {
+  x.star <- rpois(n, lambda = lambda)
+  mean(x.star)                    # the MLE for each simulated data set
+})
+
+var(lambda.hats)                  # variance of the MLE
+lambda / n                        # Cramér–Rao lower bound
+```
+
+For the NYC data the floor is $\lambda/n \approx \bar x / n = 0.7655$,
+giving a standard error of about $\sqrt{\bar x / n} = 0.8749$ collisions
+per day, the smallest standard error any unbiased estimator of the daily
+rate can achieve on this sample.
+
+```{r}
+#| label: crlb
+crlb <- lambda.hat / n            # Cramér–Rao bound (lambda / n)
+se   <- sqrt(crlb)                # smallest achievable standard error
+c(crlb = crlb, std_error = se)
+```
+
+## Looking ahead
+
+The Cramér–Rao bound tells us the MLE is efficient, but it does so
+through the variance of the estimator. The next chapter combines that
+variance with the bias into a single yardstick, the **mean squared
+error**, which lets us compare the efficient-but-unbiased MLE against
+the biased-but-low-variance Bayes estimate on equal footing. After that,
+the Fisher information returns in a starring role: it is exactly the
+quantity that governs the large-sample distribution of the MLE, the
+subject of the chapter on asymptotic normality.

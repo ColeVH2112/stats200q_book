@@ -1,0 +1,26 @@
+/* ---- STATS 200Q book styles ---- */
+
+/* Numbered theorem-style environments: subtle left rule, echoing the
+   reference book's Definition / Theorem / Example boxes. */
+.theorem, .definition, .example, .proposition, .corollary, .lemma {
+  border-left: 3px solid #2c5f8a;
+  padding-left: 0.85rem;
+  margin-block: 1.1rem;
+}
+
+.proof {
+  color: #444;
+}
+
+/* Tighten callout spacing a touch */
+div.callout {
+  margin-block: 1rem;
+}
+
+/* Give interactive (webR) cells a faint accent so the reader can tell
+   which blocks they are meant to edit and run themselves. */
+.cell.webr-cell,
+div.qwebr-editor {
+  border-left: 3px solid #2c8a5f;
+  padding-left: 0.5rem;
+}

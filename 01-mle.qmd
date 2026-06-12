@@ -1,0 +1,155 @@
+---
+title: "Frequentist Estimation: Maximum Likelihood"
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+#| echo: false
+library(tidyverse)
+x      <- read_csv("data/nyc_collisions.csv")$count
+n      <- length(x)
+x.bar  <- mean(x)
+sum.x  <- sum(x)
+```
+
+The first question we can ask about our data is the most basic one: if
+the daily counts really are $\text{Poisson}(\lambda)$, what is our best
+single guess for $\lambda$? The frequentist answer is the value of
+$\lambda$ that makes the data we actually observed as probable as
+possible — the **maximum likelihood estimate**.
+
+## The likelihood
+
+Suppose we model the $n$ daily counts as independent draws
+$X_1, \dots, X_n \sim \text{Poisson}(\lambda)$. For a fixed data set
+$x = (x_1, \dots, x_n)$, the joint probability mass function, read as a
+function of the unknown parameter $\lambda$, is the likelihood.
+
+::: {#def-likelihood}
+## Likelihood and log-likelihood
+
+The **likelihood** is the joint pmf viewed as a function of the
+parameter, $$
+L_X(\lambda) = \prod_{i=1}^n \frac{\lambda^{x_i} e^{-\lambda}}{x_i!},
+$$ and the **log-likelihood** is its logarithm,
+$\ell(\lambda) = \log L_X(\lambda)$.
+:::
+
+It is worth saying out loud what the likelihood is *not*: it is not a
+probability distribution over $\lambda$. It is the probability of the
+**data**, regarded as a function of $\lambda$. Maximizing it picks the
+parameter under which our observed data would have been least
+surprising.
+
+Working with the log turns the product into a sum, which is far easier
+to differentiate:
+
+::: {.callout-tip collapse="true"}
+## Derivation of the log-likelihood
+
+$$
+\begin{aligned}
+\ell(\lambda)
+  &= \log \prod_{i=1}^n \frac{\lambda^{x_i} e^{-\lambda}}{x_i!}
+   = \sum_{i=1}^n \Big( x_i \log \lambda - \lambda - \log(x_i!) \Big) \\
+  &= \Big(\textstyle\sum_{i=1}^n x_i\Big) \log \lambda \; -\; n\lambda \; -\; \sum_{i=1}^n \log(x_i!).
+\end{aligned}
+$$
+:::
+
+$$
+\ell(\lambda) = \Big(\sum_{i=1}^n x_i\Big) \log \lambda - n\lambda - \sum_{i=1}^n \log(x_i!).
+$$
+
+## The score and the MLE
+
+The derivative of the log-likelihood is the **score**, $\ell'(\lambda)$.
+Setting it to zero locates the maximum: $$
+\ell'(\lambda) = \frac{\sum_{i=1}^n x_i}{\lambda} - n = 0
+\quad\Longrightarrow\quad
+\hat\lambda_{\mathrm{MLE}} = \frac{\sum_{i=1}^n x_i}{n} = \bar X .
+$$
+
+The second derivative $\ell''(\lambda) = -\sum_i x_i / \lambda^2 < 0$
+confirms this is a maximum rather than a minimum. So for the Poisson the
+MLE is simple: it is just the **sample mean**.
+
+```{r}
+#| label: poisson-mle
+lambda.hat <- mean(x)
+lambda.hat
+```
+
+For the NYC data the maximum likelihood estimate is
+$\hat\lambda_{\mathrm{MLE}} = \bar x = 604.7241$ collisions per day.
+
+::: callout-note
+## Estimate versus estimator
+
+These are two different objects, and the course is careful to keep them
+apart. The **estimator**
+$\hat\lambda_{\mathrm{MLE}} = \tfrac{1}{n}\sum_{i=1}^n X_i$ is a *random
+variable*, a recipe applied to the random sample, with its own
+distribution. The **estimate** $\tfrac{1}{n}\sum_{i=1}^n x_i = 604.72$
+is a single *number*, the recipe evaluated on the data we happened to
+collect. When we later ask whether $\hat\lambda$ is unbiased or compute
+its variance, we are talking about the estimator (the random variable);
+when we report 604.72, we are reporting the estimate.
+:::
+
+You can explore the likelihood directly below. The log-likelihood is
+plotted as a function of $\lambda$ (dropping the constant
+$-\sum_i \log(x_i!)$, which does not depend on $\lambda$); the dashed
+line marks the MLE. Try narrowing the range, or change the totals to see
+how the peak moves.
+
+```{webr-r}
+sum.x <- 477732
+n     <- 790
+
+loglik <- function(lambda) sum.x * log(lambda) - n * lambda
+
+lambda <- seq(560, 650, length.out = 400)
+plot(lambda, loglik(lambda), type = "l",
+     xlab = "lambda", ylab = "log-likelihood (up to a constant)")
+abline(v = sum.x / n, lty = 2)
+```
+
+## When the MLE has no closed form
+
+The Poisson is lucky: its score equation solves in one line. That is the
+exception, not the rule, and it is worth seeing the general situation
+once. Consider estimating the **shape** $\alpha$ of a
+$\text{Gamma}(\alpha, \beta)$ distribution, the very family we will use
+as a prior in the next chapter. Its log-likelihood leads to the score
+equation $$
+\log \hat\alpha - \psi(\hat\alpha) = \log \bar x - \overline{\log x},
+$$ where $\psi = \Gamma'/\Gamma$ is the **digamma** function. There is
+no elementary solution; we have to find the root numerically with
+`uniroot`.
+
+```{r}
+#| label: gamma-shape-mle
+set.seed(1)
+
+#data generically chosen in section
+g <- rgamma(200, shape = 7, rate = 2)
+
+target      <- log(mean(g)) - mean(log(g))
+score.alpha <- function(a) log(a) - digamma(a) - target
+alpha.hat   <- uniroot(score.alpha, c(0.1, 50))$root
+alpha.hat
+```
+
+The estimate recovers the true shape ($\alpha = 7$) closely. The lesson
+is conceptual: maximum likelihood is a single idea (maximize
+$\ell(\theta)$), but *executing* it ranges from a one-line formula
+(Poisson) to a numerical root-find (the Gamma shape). For the rest of
+the book we ride the easy case, but the score equation
+$\ell'(\theta) = 0$ is always what we are solving, by hand or by
+computer.

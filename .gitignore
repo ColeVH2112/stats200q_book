@@ -1,0 +1,15 @@
+# Quarto / R build artifacts (the rendered site is published to the gh-pages branch)
+/_book/
+/.quarto/
+/_freeze/
+
+# RStudio
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+
+# macOS
+.DS_Store
+
+**/*.quarto_ipynb

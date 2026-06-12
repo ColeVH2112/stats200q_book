@@ -1,0 +1,235 @@
+---
+title: "Mean Squared Error and the Bias–Variance Decomposition"
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+#| echo: false
+library(tidyverse)
+x      <- read_csv("data/nyc_collisions.csv")$count
+n      <- length(x)
+x.bar  <- mean(x)
+sum.x  <- sum(x)
+```
+
+In the last two chapters we measured our two estimators of $\lambda$
+along two separate axes. We asked whether each one is centered on the
+truth, its bias, and how much it wobbles from data set to data set, its
+variance. The maximum likelihood estimator
+$\hat\lambda_{\mathrm{MLE}} = \bar X$ came out unbiased with variance
+$\lambda/n$, while the posterior mean $m(x) = E[\lambda \mid X]$ carried
+a small bias but a slightly smaller variance. That leaves an obvious
+question hanging: if one estimator is unbiased but more variable and the
+other is biased but steadier, which one is actually *better*? Bias and
+variance pull in different directions, and so far we have no single
+number that combines them.
+
+The **mean squared error** is that number. It asks the most direct
+question we can ask of an estimator: on average, how far off is it? By
+squaring the error and averaging over repeated samples, the MSE folds
+bias and variance into one summary, and (as we will see) it splits
+cleanly back into exactly those two pieces. This is the **bias–variance
+decomposition**, and it is the lens through which the whole estimation
+half of this book comes into focus.
+
+## The mean squared error
+
+::: {#def-mse}
+## Mean squared error
+
+For an estimator $\hat\lambda$ of a parameter $\lambda$, the **mean
+squared error** is the expected squared distance between the estimator
+and the truth, $$
+\mathrm{MSE}(\hat\lambda) = E\big[(\hat\lambda - \lambda)^2\big].
+$$ The expectation is taken over the sampling distribution of
+$\hat\lambda$, that is, over repeated data sets
+$X_1,\dots,X_n \sim \text{Poisson}(\lambda)$.
+:::
+
+The MSE is an honest accounting of error: it does not matter whether the
+estimator misses because it is systematically off-target (bias) or
+because it is erratic (variance); both kinds of miss are penalized, and
+squaring means large misses count for much more than small ones. Its
+great convenience is that it pulls apart into precisely those two
+contributions.
+
+::: {#thm-bias-variance}
+## Bias–variance decomposition
+
+For any estimator $\hat\lambda$ with finite variance, $$
+\mathrm{MSE}(\hat\lambda) = \mathrm{Var}(\hat\lambda) + \mathrm{Bias}(\hat\lambda)^2,
+\qquad \text{where } \mathrm{Bias}(\hat\lambda) = E[\hat\lambda] - \lambda.
+$$
+:::
+
+::: proof
+Write $\mu = E[\hat\lambda]$ for the mean of the estimator. Add and
+subtract $\mu$ inside the square and expand: $$
+\begin{aligned}
+\mathrm{MSE}(\hat\lambda)
+  &= E\big[(\hat\lambda - \lambda)^2\big]
+   = E\big[((\hat\lambda - \mu) + (\mu - \lambda))^2\big] \\
+  &= E\big[(\hat\lambda - \mu)^2\big]
+   + 2(\mu - \lambda)\,E[\hat\lambda - \mu]
+   + (\mu - \lambda)^2 .
+\end{aligned}
+$$ The middle term vanishes because
+$E[\hat\lambda - \mu] = \mu - \mu = 0$. The first term is
+$\mathrm{Var}(\hat\lambda)$ by definition, and the last is
+$(E[\hat\lambda] - \lambda)^2 = \mathrm{Bias}(\hat\lambda)^2$.
+:::
+
+What this means: an estimator can be wrong on average (biased) yet still
+have a small MSE if it is steady enough, and conversely an unbiased
+estimator can have a large MSE if it is wildly variable. The MSE is the
+referee that decides the trade-off. We now read off the verdict for our
+two estimators.
+
+## MSE of the MLE
+
+The maximum likelihood estimator is the sample mean,
+$\hat\lambda_{\mathrm{MLE}} =
+\bar X$. We showed last chapter that it is unbiased,
+$E[\bar X] = \lambda$, with variance $\mathrm{Var}(\bar X) = \lambda/n$.
+Because there is no bias, the decomposition is all variance: $$
+\mathrm{MSE}(\hat\lambda_{\mathrm{MLE}})
+  = \mathrm{Var}(\bar X) + \underbrace{\mathrm{Bias}(\bar X)^2}_{=\,0}
+  = \frac{\lambda}{n}.
+$$
+
+So the MLE's error shrinks like $1/n$: quadruple the sample and you
+halve the typical distance from $\lambda$. With $n = 790$ days, the MSE
+is tiny.
+
+## MSE of the posterior mean
+
+The posterior mean uses the standard prior
+$\text{Gamma}(\alpha=5,\ \beta=0.1)$, which is deliberately vague: its
+prior mean of $50$ is far below the data, so with $n = 790$ observations
+the data overwhelm it. The estimator is $$
+m(x) = E[\lambda \mid X] = \frac{\alpha + \sum_{i=1}^n x_i}{\beta + n}.
+$$ Unlike the MLE this one is biased, so both terms of the decomposition
+contribute.
+
+::: {.callout-tip collapse="true"}
+## Derivation of the bias and variance
+
+Treat the estimator as a random variable by summing over the random
+$X_i$, and use $E[X_i] = \mathrm{Var}(X_i) = \lambda$ for the Poisson
+together with the independence of the $X_i$.
+
+**Mean.** Because $\beta + n$ is a constant, $$
+E\!\left[\frac{\alpha + \sum_{i=1}^n X_i}{\beta + n}\right]
+  = \frac{\alpha + \sum_{i=1}^n E[X_i]}{\beta + n}
+  = \frac{\alpha + n\lambda}{\beta + n}.
+$$
+
+**Bias.** Subtracting the truth and putting over a common denominator,
+$$
+\mathrm{Bias}(m(X))
+  = \frac{\alpha + n\lambda}{\beta + n} - \lambda
+  = \frac{\alpha + n\lambda - (\beta + n)\lambda}{\beta + n}
+  = \frac{\alpha - \beta\lambda}{\beta + n}.
+$$
+
+**Variance.** Pull the constant denominator out as its square and use
+independence to add the variances: $$
+\mathrm{Var}\!\left(\frac{\alpha + \sum_{i=1}^n X_i}{\beta + n}\right)
+  = \frac{1}{(\beta + n)^2}\,\mathrm{Var}\!\left(\sum_{i=1}^n X_i\right)
+  = \frac{1}{(\beta + n)^2}\sum_{i=1}^n \mathrm{Var}(X_i)
+  = \frac{n\lambda}{(\beta + n)^2}.
+$$
+:::
+
+Collecting the bias and variance gives the posterior mean's mean squared
+error: $$
+\mathrm{MSE}(m(X))
+  = \underbrace{\frac{n\lambda}{(\beta + n)^2}}_{\mathrm{Var}}
+  + \underbrace{\left(\frac{\alpha - \beta\lambda}{\beta + n}\right)^2}_{\mathrm{Bias}^2}.
+$$
+
+What this means: the posterior mean trades a little bias for a little
+variance reduction. Its denominator $(\beta + n)^2$ is slightly larger
+than the MLE's $n^2$, so its variance term is a touch smaller than
+$\lambda/n$; the price is the squared-bias term, which the vague prior
+keeps small and which, like the variance, is driven to zero as $n$
+grows. For our data the two MSEs are practically indistinguishable.
+
+```{r}
+#| label: mse-comparison
+lambda <- x.bar               #MSEs at the plug-in rate
+alpha  <- 5
+beta   <- 0.1
+
+mse.mle   <- lambda / n
+mse.bayes <- (n * lambda) / (beta + n)^2 + ((alpha - beta * lambda) / (beta + n))^2
+
+c(MLE = mse.mle, Bayes = mse.bayes)
+```
+
+Evaluated at the plug-in rate $\lambda = \bar x = 604.7241$, the MLE has
+$\mathrm{MSE} \approx 0.7655$ and the posterior mean has
+$\mathrm{MSE} \approx 0.7702$. The two are close enough that the choice
+between them is, for this data set, immaterial. With $n = 790$ the vague
+prior has long since been washed out.
+
+You can watch the trade-off play out by changing the sample size below.
+For small $n$ the prior's pull creates visible bias; as $n$ grows, both
+curves collapse onto the $\lambda/n$ line and the distinction
+disappears. Try shrinking `n` to see the bias term matter, or tightening
+the prior with a larger `beta`.
+
+```{webr-r}
+lambda <- 604.7241   # true rate
+alpha  <- 5 
+beta   <- 0.1   
+
+n.grid <- seq(5, 800, by = 5)
+
+mse.mle   <- lambda / n.grid
+mse.bayes <- (n.grid * lambda) / (beta + n.grid)^2 +
+             ((alpha - beta * lambda) / (beta + n.grid))^2
+
+plot(n.grid, mse.mle, type = "l", lwd = 2,
+     xlab = "sample size n", ylab = "MSE",
+     main = "MSE of the MLE vs the posterior mean")
+lines(n.grid, mse.bayes, lwd = 2, lty = 2, col = "darkred")
+legend("topright", c("MLE", "posterior mean"),
+       lwd = 2, lty = c(1, 2), col = c("black", "darkred"))
+```
+
+::: callout-note
+## Why the MLE is consistent: information, KL divergence, and cross-entropy
+
+There is a deeper reason the MLE lands on the truth as $n \to \infty$,
+and it is worth naming because it connects estimation to information
+theory. By the law of large numbers the (per-observation) log-likelihood
+$\tfrac1n \ell(\lambda)$ converges to its expectation under the true
+rate, $E_{\lambda_0}[\ell_{X_1}(\lambda)]$ — the expected
+log-likelihood. This expected log-likelihood is maximized exactly at the
+true value $\lambda_0$. The reason is that the gap between its value at
+$\lambda_0$ and at any other $\lambda$ is the **Kullback–Leibler
+divergence** $$
+E_{\lambda_0}\!\big[\ell_{X_1}(\lambda_0) - \ell_{X_1}(\lambda)\big]
+  = \mathrm{KL}\!\left(f_{\lambda_0} \,\|\, f_{\lambda}\right) \ge 0,
+$$ with equality only when $\lambda = \lambda_0$. Equivalently,
+maximizing the log-likelihood is the same as minimizing the
+cross-entropy between the true distribution and the model. The MLE is
+the value that makes the model's predictive distribution as close as
+possible, in KL terms, to the data-generating one. Because the sample
+log-likelihood is maximized at $\hat\lambda_{\mathrm{MLE}}$ and its
+limit is maximized at $\lambda_0$, the MLE is pulled toward $\lambda_0$:
+it is **consistent**, $\hat\lambda_{\mathrm{MLE}} \to \lambda_0$. Its
+MSE going to zero, which we just computed directly as $\lambda/n \to 0$,
+is the quantitative shadow of this fact.
+:::
+
+With a single number now ranking our estimators, and the MLE's error
+shown to vanish at the optimal rate, the next chapter asks the sharper
+question of *shape*: not just how large the MLE's spread is, but what
+its full sampling distribution looks like as $n$ grows.

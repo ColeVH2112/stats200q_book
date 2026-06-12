@@ -1,0 +1,164 @@
+---
+title: "Bayesian Estimation"
+---
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+#| echo: false
+library(tidyverse)
+x      <- read_csv("data/nyc_collisions.csv")$count
+n      <- length(x)
+x.bar  <- mean(x)
+sum.x  <- sum(x)
+```
+
+In the previous chapter we asked the frequentist's question (*which single value of* $\lambda$ makes the observed data most probable?) and answered it with the maximum likelihood estimate $\hat\lambda_{\mathrm{MLE}} = \bar x$. That answer treats $\lambda$ as a fixed but unknown constant. The Bayesian asks a different question. It treats $\lambda$ itself as a random quantity about which we hold *beliefs*, encoded as a probability distribution, and it uses the data to update those beliefs. The output is therefore not a single number but a whole distribution for $\lambda$, the **posterior**, from which any number of summaries can be read off.
+
+For our running example this means we no longer say "$\lambda$ is some unknown rate of collisions per day"; instead we say "before seeing the data I think $\lambda$ is probably somewhere in a broad range, and after seeing 790 days of counts I have sharpened that belief considerably." The remarkable thing, which this chapter makes precise, is that for the Poisson model with a Gamma prior the update is completely explicit: the posterior is again a Gamma distribution, and its mean turns out to sit almost exactly on top of the MLE. The two schools end up nearly agreeing here, but for very different reasons, and the machinery the Bayesian builds (a full distribution for $\lambda$) will pay off later when we want credible intervals and Bayes factors.
+
+## The prior
+
+The Bayesian analysis begins by choosing a **prior** distribution for $\lambda$, a description of what we believe about the rate *before* looking at the data. Because $\lambda$ is a positive rate, a natural and convenient choice is the Gamma family, which is supported on $(0, \infty)$ and is *conjugate* to the Poisson likelihood (a property we exploit below). We write the prior as $\lambda \sim \text{Gamma}(\alpha, \beta)$ with shape $\alpha$ and rate $\beta$, $$
+f(\lambda) = \frac{\beta^{\alpha}}{\Gamma(\alpha)}\, \lambda^{\alpha - 1} e^{-\beta \lambda},
+\qquad \lambda > 0 .
+$$
+
+::: callout-note
+## Why $\beta$ is the rate
+
+The Gamma distribution is usually written with a *rate* parameter that I am calling $\beta$. My convention reserves $\lambda$ for the Poisson rate, so I cannot reuse it for the Gamma's rate; writing $\text{Gamma}(\alpha, \beta)$ with $\beta$ as the rate keeps the two ideas visually separate. With this convention the Gamma mean is $\alpha/\beta$ and its mode is $(\alpha - 1)/\beta$. This is the book's single deliberate departure from class notation, cataloged in the [appendix on notational deviations](99-appendix-deviations.qmd).
+:::
+
+For the working analysis we fix a concrete prior, $\text{Gamma}(\alpha = 5,\ \beta = 0.1)$, once and for all. Its mean is $\alpha/\beta = 50$, which is nowhere near the truth, and its variance $\alpha/\beta^2 = 500$ is enormous, a standard deviation of about $22$. This is a deliberately **vague** prior: it expresses almost no real prior knowledge, so that with $n = 790$ days of data the *likelihood*, not the prior, will dominate the answer. We will see this concretely below, where the posterior mean comes out essentially equal to $\bar
+x$ despite the prior pointing at $50$.
+
+When we form the posterior the only feature of the prior that matters is its dependence on $\lambda$, so we drop the normalizing constant and keep the *kernel*, $$
+f(\lambda) \propto \lambda^{\alpha - 1} e^{-\beta \lambda} .
+$$
+
+## The likelihood
+
+The likelihood is exactly the object from @def-likelihood, the joint pmf of the data read as a function of $\lambda$. Modelling the counts as $X_1, \dots, X_n \sim \text{Poisson}(\lambda)$, $$
+L_X(\lambda) = \prod_{i=1}^n \frac{\lambda^{x_i} e^{-\lambda}}{x_i!} .
+$$ Again only the $\lambda$-dependence survives into the posterior, and collecting powers gives the kernel $$
+L_X(\lambda) \propto \lambda^{\sum_{i=1}^n x_i}\, e^{-n\lambda} ,
+$$ the factor $\prod_i x_i!$ being a constant that does not involve $\lambda$.
+
+## The posterior
+
+Bayes' rule says the posterior is proportional to prior times likelihood, $f(\lambda \mid x) \propto f(\lambda)\, L_X(\lambda)$. Multiplying the two kernels is where the conjugacy pays off: both are powers of $\lambda$ times an exponential in $\lambda$, so their product is again of that form.
+
+::: {.callout-tip collapse="true"}
+## Derivation of the posterior
+
+$$
+\begin{aligned}
+f(\lambda \mid x)
+  &\propto \underbrace{\big(\lambda^{\sum x_i} e^{-n\lambda}\big)}_{\text{likelihood}}\,
+           \underbrace{\big(\lambda^{\alpha - 1} e^{-\beta \lambda}\big)}_{\text{prior}} \\
+  &= \lambda^{\,\alpha + \sum_{i=1}^n x_i - 1}\; e^{-(\beta + n)\lambda} .
+\end{aligned}
+$$ The right-hand side is the kernel of a Gamma density with shape $\alpha + \sum_i x_i$ and rate $\beta + n$. Because a probability density is determined by its kernel (the constant is whatever makes it integrate to one), the posterior *is* that Gamma distribution.
+:::
+
+This is the central result of the chapter.
+
+::: {#def-posterior}
+## Posterior distribution
+
+With a $\text{Gamma}(\alpha, \beta)$ prior on $\lambda$ and Poisson data $X_1, \dots, X_n$, the posterior distribution of $\lambda$ given the data is again Gamma, $$
+\lambda \mid X \sim \text{Gamma}\!\Big(\alpha + \textstyle\sum_{i=1}^n x_i,\ \ \beta + n\Big).
+$$ The prior shape is incremented by the total count $\sum_i x_i$ and the prior rate by the number of observations $n$.
+:::
+
+The form of the update is interpretable. The total $\sum_i x_i$ acts like a pile of "observed events" added to the prior's pseudo-events $\alpha$, and the sample size $n$ is added to the prior's pseudo-sample-size $\beta$. A vague prior contributes only a tiny $\alpha$ and $\beta$, so with $n = 790$ real days the data swamp it.
+
+## Three point estimates
+
+The posterior is a full distribution, but we often want to collapse it to a single number. There are three natural point estimates (the mean, the mode, and the median of the posterior), and for our nearly-symmetric posterior they very nearly coincide.
+
+### The posterior mean
+
+The Bayes estimate under squared-error loss is the **posterior mean**. Since the mean of a $\text{Gamma}(a, b)$ random variable is $a/b$, we read it straight off @def-posterior. We write this estimate $m(x)$, a number computed from the data, rather than giving it a hat, because in this book hats are reserved for frequentist estimators.
+
+::: {#prp-posterior-mean}
+## Posterior mean (Bayes estimate)
+
+The posterior mean of $\lambda$ is $$
+m(x) = E[\lambda \mid X] = \frac{\alpha + \sum_{i=1}^n x_i}{\beta + n}.
+$$
+:::
+
+It is worth seeing that this is a *weighted average* of the prior mean and the MLE. Writing $\alpha/\beta$ for the prior mean and $\bar x = \sum_i x_i / n$ for the MLE, $$
+m(x) = \frac{\beta}{\beta + n}\cdot \frac{\alpha}{\beta}
+     + \frac{n}{\beta + n}\cdot \bar x ,
+$$ so the posterior mean shrinks the MLE toward the prior mean by an amount governed by $\beta/(\beta + n)$. With $\beta = 0.1$ and $n = 790$ the prior gets weight $\beta/(\beta + n) = 1.27\times 10^{-4}$, essentially nothing, which is exactly why the vague prior leaves the answer at $\bar x$.
+
+### The MAP estimate
+
+A second summary is the **maximum a posteriori (MAP)** estimate, the *mode* of the posterior: the single most probable value of $\lambda$ after seeing the data. Since the mode of a $\text{Gamma}(a, b)$ density is $(a - 1)/b$ (for $a \ge 1$), @def-posterior gives $$
+\lambda_{\mathrm{MAP}} = \frac{\alpha + \sum_{i=1}^n x_i - 1}{\beta + n}.
+$$ The MAP differs from the posterior mean only by the $-1$ in the numerator, which is negligible once $\sum_i x_i$ is in the hundreds of thousands.
+
+### The posterior median
+
+A third summary is the **posterior median**, the value $\lambda_{0.5}$ with $\mathbb{P}(\lambda \le \lambda_{0.5} \mid X) = 1/2$. There is no elementary closed form, but it is a one-line numerical computation: the $0.5$ quantile of the posterior Gamma, obtained from `qgamma(0.5, shape = alpha.post, rate = beta.post)`.
+
+We compute all three on the real data. Because the prior is vague and $n$ is large, the posterior is sharply peaked and almost symmetric, so the mean, MAP, and median agree to within a hundredth of a collision.
+
+```{r}
+#| label: three-estimates
+alpha <- 5
+beta  <- 0.1
+
+alpha.post <- alpha + sum.x   
+beta.post  <- beta + n        
+
+post.mean   <- alpha.post / beta.post                     
+post.map    <- (alpha.post - 1) / beta.post               
+post.median <- qgamma(0.5, shape = alpha.post, rate = beta.post)
+
+c(mean = post.mean, MAP = post.map, median = post.median)
+```
+
+The posterior mean is $m(x) = 604.6538$ collisions per day. Compare this with the maximum likelihood estimate $\bar x = 604.7241$ from the previous chapter: the two differ only in the fourth decimal place. This is the promised payoff of the vague prior. With so much data, the Bayesian posterior mean and the frequentist MLE are for practical purposes, the same number. The MAP ($604.6526$) and median ($604.6534$) tell the same story. Had we instead chosen a *tight* prior, one with a large $\beta$, asserting confident prior knowledge, the posterior mean would be pulled noticeably toward $\alpha/\beta$, and the three estimates could separate; we return to exactly this prior-sensitivity in the chapter on Bayes factors.
+
+## Sequential updating
+
+One of the most attractive features of the Bayesian framework is that the update can be done **sequentially**: we can fold in the days one at a time, treating yesterday's posterior as today's prior, and we are guaranteed to land on the same place as if we had processed all the data at once. This is a direct consequence of conjugacy. If the current belief is $\text{Gamma}(a, b)$ and we observe one new count $x$, the updated belief is $\text{Gamma}(a + x,\ b + 1)$: shape grows by the observed count, rate grows by one observation. Iterating over all $n$ days adds $\sum_i x_i$ to the shape and $n$ to the rate, recovering @def-posterior exactly.
+
+The simulation below starts from the vague $\text{Gamma}(5, 0.1)$ prior and folds in the daily counts one at a time, recording the running posterior mean $a/b$ after each day. Watch how the running mean starts at the prior mean of $50$ and, within just a handful of days, is dragged up into the neighbourhood of $\bar x$. After that the curve barely moves, because each additional day is one more observation among hundreds. Try changing the prior shape and rate, or shuffling the order of the data, and confirm that the *final* value is unchanged: the batch posterior and the sequential posterior always agree.
+
+```{webr-r}
+
+set.seed(1)
+n      <- 790
+#Stand-in for NYC data set values
+counts <- rpois(n, lambda = 604.7241)
+
+alpha <- 5
+beta  <- 0.1
+
+a <- alpha       
+b <- beta      
+running.mean <- numeric(n)
+
+for (i in seq_len(n)) {
+  a <- a + counts[i]  
+  b <- b + 1      
+  running.mean[i] <- a / b
+}
+
+plot(running.mean, type = "l",
+     xlab = "days observed", ylab = "running posterior mean a / b")
+abline(h = sum(counts) / n, lty = 2)  
+
+batch.mean <- (alpha + sum(counts)) / (beta + n)
+c(sequential = a / b, batch = batch.mean)
+```
+
+The two printed numbers are identical to machine precision: processing the data day-by-day gives the same posterior as processing it all at once. This is not an accident of the Poisson–Gamma pair alone but a general feature of Bayesian updating: the posterior depends on the data only through their joint likelihood, and the likelihood factorizes over independent observations regardless of the order in which we multiply the factors.
+
+With a full posterior distribution for $\lambda$ now in hand, we have moved beyond the single-number world of the MLE. The next chapter steps back to ask a question that applies to *any* estimator, Bayesian or frequentist, namely how the estimate would vary if we could regenerate the data over and over: the **sampling distribution**.

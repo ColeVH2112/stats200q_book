@@ -1,0 +1,297 @@
+---
+title: "Bias and Variance"
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+#| echo: false
+library(tidyverse)
+x      <- read_csv("data/nyc_collisions.csv")$count
+n      <- length(x)
+x.bar  <- mean(x)
+sum.x  <- sum(x)
+```
+
+The previous chapter introduced the **sampling distribution** of an
+estimator: the distribution of the estimator, viewed as a random
+variable, across the many data sets we might have drawn from the model.
+We saw that both the maximum likelihood estimate and the Bayesian
+posterior mean pile up near the true rate $\lambda$, but we only
+described that picture in words and pictures. This chapter makes the two
+most basic features of a sampling distribution precise. Its **center**
+is summarized by the *bias* (how far the estimator is, on average, from
+the truth) and its **spread** by the *variance*. For our two estimators
+of the NYC collision rate we can compute both in closed form, and the
+comparison turns out to be revealing: the MLE is exactly centered but
+the posterior mean is (very slightly) off; the posterior mean is a hair
+tighter in spread; and the difference between them shrinks to nothing as
+the sample grows.
+
+Throughout, keep the distinction from the previous chapters firmly in
+mind. Bias and variance are properties of an **estimator**, a random
+variable, a recipe applied to the random sample $X_1,\dots,X_n$, so
+every expectation and variance below is taken over the data $X_i$, not
+over the particular numbers $x_i$ we happened to observe.
+
+## Bias and variance of the MLE
+
+Recall from @def-likelihood that for our model
+$X_1,\dots,X_n \sim \text{Poisson}(\lambda)$ the maximum likelihood
+estimator is simply the sample mean,
+$\hat\lambda_{\mathrm{MLE}} = \bar X = \tfrac{1}{n}\sum_{i=1}^n X_i$.
+The **bias** of an estimator is the difference between its expected
+value and the quantity it estimates.
+
+::: {#def-bias}
+## Bias
+
+The **bias** of an estimator $\hat\lambda$ of $\lambda$ is $$
+\mathrm{Bias}(\hat\lambda) = E[\hat\lambda] - \lambda,
+$$ and $\hat\lambda$ is called **unbiased** when
+$\mathrm{Bias}(\hat\lambda) = 0$ for every value of $\lambda$.
+:::
+
+For the Poisson MLE the calculation uses only one fact about the Poisson
+distribution: each $X_i$ has mean $E[X_i] = \lambda$. Linearity of
+expectation does the rest, and the factor of $n$ must be carried
+explicitly through the sum: $$
+E[\hat\lambda_{\mathrm{MLE}}]
+  = E[\bar X]
+  = \frac{1}{n}\sum_{i=1}^n E[X_i]
+  = \frac{1}{n}\, n\lambda
+  = \lambda .
+$$ Hence $$
+\mathrm{Bias}(\hat\lambda_{\mathrm{MLE}}) = E[\bar X] - \lambda = \lambda - \lambda = 0 .
+$$ The MLE is **unbiased**: averaged over all the data sets the world
+might have handed us, the sample mean lands exactly on the true rate.
+
+The **variance** measures the spread of those landings around their
+average. Because the $X_i$ are independent, the variance of their sum is
+the sum of their variances, and again we keep the factor of $n$ visible.
+Here we use the second defining fact of the Poisson:
+$\mathrm{Var}(X_i) = \lambda$. $$
+\mathrm{Var}(\hat\lambda_{\mathrm{MLE}})
+  = \mathrm{Var}(\bar X)
+  = \frac{1}{n^2}\sum_{i=1}^n \mathrm{Var}(X_i)
+  = \frac{1}{n^2}\, n\lambda
+  = \frac{\lambda}{n} .
+$$
+
+::: {#prp-mle-bias-variance}
+## Bias and variance of the Poisson MLE
+
+For $X_1,\dots,X_n \sim \text{Poisson}(\lambda)$ the maximum likelihood
+estimator $\hat\lambda_{\mathrm{MLE}} = \bar X$ is unbiased and has
+variance $\lambda/n$: $$
+\mathrm{Bias}(\hat\lambda_{\mathrm{MLE}}) = 0,
+\qquad
+\mathrm{Var}(\hat\lambda_{\mathrm{MLE}}) = \frac{\lambda}{n}.
+$$
+:::
+
+What this means: the MLE is centered on the truth, and its spread
+collapses at rate $1/n$. With our sample of $n = 790$ days, even before
+we know $\lambda$, the estimator's standard error is $\sqrt{\lambda/n}$,
+a handful of collisions per day, so the sample mean is a very stable
+target. This $\lambda/n$ will reappear as the benchmark every other
+estimator is measured against: in a later chapter we show it is the
+smallest variance *any* unbiased estimator can achieve (@thm-crlb).
+
+## Bias and variance of the posterior mean
+
+Now turn to the Bayesian estimate. In @def-posterior we found that with
+a $\text{Gamma}(\alpha,\beta)$ prior the posterior is
+$\lambda \mid X \sim \text{Gamma}\big(\alpha + \sum_i X_i,\ \beta + n\big)$,
+and the Bayes point estimate is its mean, $$
+m(x) = E[\lambda \mid X] = \frac{\alpha + \sum_{i=1}^n x_i}{\beta + n} .
+$$ To study its sampling behavior we treat $m$ as a function of the
+*random* sample and take expectations over the $X_i$. Since $\alpha$,
+$\beta$, and $n$ are constants and
+$E[\sum_i X_i] = \sum_i E[X_i] = n\lambda$, $$
+E\!\left[\frac{\alpha + \sum_{i=1}^n X_i}{\beta + n}\right]
+  = \frac{\alpha + E\big[\sum_{i=1}^n X_i\big]}{\beta + n}
+  = \frac{\alpha + n\lambda}{\beta + n} .
+$$ Subtracting the truth gives the bias: $$
+\mathrm{Bias}\big(m(X)\big)
+  = \frac{\alpha + n\lambda}{\beta + n} - \lambda
+  = \frac{\alpha + n\lambda - \lambda(\beta + n)}{\beta + n}
+  = \frac{\alpha - \beta\lambda}{\beta + n} .
+$$
+
+::: {.callout-tip collapse="true"}
+## Derivation of the posterior-mean bias
+
+$$
+\begin{aligned}
+\mathrm{Bias}\big(m(X)\big)
+  &= \frac{\alpha + n\lambda}{\beta + n} - \lambda
+   = \frac{\alpha + n\lambda}{\beta + n} - \frac{\lambda(\beta + n)}{\beta + n} \\
+  &= \frac{\alpha + n\lambda - \beta\lambda - n\lambda}{\beta + n}
+   = \frac{\alpha - \beta\lambda}{\beta + n}.
+\end{aligned}
+$$
+:::
+
+So the posterior mean is **biased**, with bias
+$\frac{\alpha - \beta\lambda}{\beta + n}$. The interpretation is exactly
+the shrinkage we described when we first built the posterior: the
+estimate is pulled away from the data toward the prior, and the size of
+the pull is governed by the prior's pseudo-counts $\alpha,\beta$
+relative to the real sample size $n$. The numerator
+$\alpha - \beta\lambda$ is the gap between the prior's contribution and
+what the truth would contribute; the denominator $\beta + n$ dilutes it
+by the total (prior plus real) information.
+
+::: callout-note
+## A general fact: proper Bayes estimators are never unbiased
+
+This nonzero bias is not special to our model. It is an instance of a
+result from class: a *proper* Bayes estimator, one built from a genuine
+prior that integrates to one, is never unbiased except in degenerate
+cases. The reason is exactly the shrinkage above. A Bayes estimate
+always pulls the data toward the prior, so its expectation is displaced
+from the truth by the size of that pull, and only a prior exerting no
+pull at all could leave it unbiased. Our posterior mean fits the
+pattern: its bias $\frac{\alpha - \beta\lambda}{\beta + n}$ vanishes
+only at the single rate $\lambda = \alpha/\beta$ (the prior mean), not
+for *every* $\lambda$, which is what @def-bias requires of an unbiased
+estimator.
+:::
+
+The variance is computed the same way, pulling the constant
+$1/(\beta+n)$ outside and using independence of the $X_i$: $$
+\mathrm{Var}\big(m(X)\big)
+  = \mathrm{Var}\!\left(\frac{\alpha + \sum_{i=1}^n X_i}{\beta + n}\right)
+  = \frac{1}{(\beta + n)^2}\,\mathrm{Var}\!\left(\sum_{i=1}^n X_i\right)
+  = \frac{n\lambda}{(\beta + n)^2}.
+$$ The constant shift by $\alpha$ contributes nothing to the variance,
+and $\mathrm{Var}(\sum_i X_i) = n\lambda$ as before.
+
+::: {#prp-bayes-bias-variance}
+## Bias and variance of the posterior mean
+
+With prior $\text{Gamma}(\alpha,\beta)$ the posterior-mean estimator
+$m(X) = E[\lambda \mid X] = \frac{\alpha + \sum_i X_i}{\beta + n}$ has
+$$
+\mathrm{Bias}\big(m(X)\big) = \frac{\alpha - \beta\lambda}{\beta + n},
+\qquad
+\mathrm{Var}\big(m(X)\big) = \frac{n\lambda}{(\beta + n)^2}.
+$$
+:::
+
+::: callout-note
+## The two estimators converge as $n$ grows
+
+Both formulas reward a large sample. The posterior-mean bias
+$\frac{\alpha - \beta\lambda}{\beta + n} \to 0$ and its variance
+$\frac{n\lambda}{(\beta+n)^2} = \frac{\lambda}{n}\cdot\frac{n^2}{(\beta+n)^2} \to \frac{\lambda}{n}$,
+so for large $n$ the posterior mean becomes (asymptotically) unbiased
+with the *same* variance as the MLE. Notice too that since
+$\beta + n > n$ we always have
+$\mathrm{Var}\big(m(X)\big) < \mathrm{Var}(\hat\lambda_{\mathrm{MLE}})$,
+so the posterior mean is strictly tighter, but it pays for that with a
+little bias. Which estimator is better overall is not yet decided: a
+fair head-to-head must combine bias and variance into one number, the
+**mean squared error**, which is the subject of a later chapter.
+:::
+
+For our data the vague prior $\text{Gamma}(\alpha = 5,\ \beta = 0.1)$
+makes the bias negligible: with $\beta = 0.1$ tiny against $n = 790$,
+the shrinkage essentially vanishes and the two point estimates coincide
+to several decimals.
+
+```{r}
+#| label: bias-bayes
+alpha  <- 5
+beta   <- 0.1
+m.x    <- (alpha + sum.x) / (beta + n)
+c(MLE = x.bar, posterior.mean = m.x)
+```
+
+The posterior mean $m(x) = 604.6538$ differs from the MLE
+$\bar x = 604.7241$ by only about $0.0702$ collisions per day. The
+deliberately vague prior, swamped by $790$ days of data, barely moves
+the estimate.
+
+## Two unbiased estimators of $\lambda$
+
+The MLE is not the only unbiased estimator of the Poisson rate. The
+Poisson is special in that its mean and variance are *equal* (both are
+$\lambda$), which means we can estimate $\lambda$ either by the sample
+mean or by the sample variance. Recall the usual sample variance, $$
+S^2 = \frac{1}{n-1}\sum_{i=1}^n (X_i - \bar X)^2 .
+$$ For any distribution $S^2$ is an unbiased estimator of the population
+variance, $E[S^2] = \mathrm{Var}(X_i)$, and for the Poisson the
+population variance happens to equal $\lambda$. So we have two genuinely
+different unbiased estimators of the same parameter: $$
+E[\bar X] = \lambda,
+\qquad
+E[S^2] = \mathrm{Var}(X_i) = \lambda .
+$$
+
+Unbiasedness alone, then, does not single out a best estimate; it only
+fixes where the sampling distribution is centered, not how tightly it
+concentrates. To choose between $\bar X$ and $S^2$ we must compare their
+variances. The sample mean wins, and wins decisively: its variance is
+$\mathrm{Var}(\bar X) = \lambda/n$, whereas the sample variance is a far
+noisier estimator (it depends on the *squared* deviations, which for
+count data are highly variable). We will be able to say something much
+stronger once we have the information inequality in hand: among all
+unbiased estimators of $\lambda$, the sample mean attains the smallest
+possible variance, the Cramér–Rao lower bound (@thm-crlb). The sample
+variance, by contrast, sits well above that bound. So $\bar X$ is not
+merely *an* unbiased estimator of $\lambda$ — it is the *best* one.
+
+::: callout-warning
+## Same target, different spread
+
+It is easy to slip into thinking that two unbiased estimators are
+interchangeable. They are not. Both $\bar X$ and $S^2$ are correct "on
+average", but an estimator you only get to use once, on the single data
+set you actually have, should also be reliable, and reliability is
+variance. The lesson generalizes: unbiasedness is a property of the
+center of the sampling distribution, and a complete comparison of
+estimators always needs the spread as well.
+:::
+
+You can see the gap directly. The simulation below draws many Poisson
+samples, computes both the sample mean and the sample variance on each,
+and compares how widely the two estimators scatter around the true
+$\lambda$. Try increasing `n` and watch the sample mean's cloud tighten
+far faster than the sample variance's.
+
+```{webr-r}
+lambda0 <- 604.7241   
+n       <- 790  
+
+sims <- replicate(10000, {
+  xs <- rpois(n, lambda = lambda0)
+  c(mean = mean(xs), variance = var(xs))
+})
+
+# Both estimators are centred near lambda0..
+rowMeans(sims)
+
+# ... but the sample mean has far smaller variance across data sets.
+apply(sims, 1, var)
+
+hist(sims["mean", ], breaks = 30, col = rgb(0, 0, 1, 0.4),
+     xlim = range(sims), xlab = "estimate of lambda",
+     main = "Sample mean (blue) vs sample variance (red)")
+hist(sims["variance", ], breaks = 30, col = rgb(1, 0, 0, 0.4), add = TRUE)
+abline(v = lambda0, lty = 2)
+```
+
+The blue histogram (sample means) is a narrow spike sitting on the true
+rate; the red histogram (sample variances) is centered on the same place
+but spread out across a wide range. Both estimators are unbiased,
+exactly as the algebra predicted, yet only one of them gives a
+trustworthy answer from a single data set. That is the distinction this
+chapter exists to draw: bias tells you where an estimator points,
+variance tells you how much to trust where it points, and good
+estimation requires watching both.
